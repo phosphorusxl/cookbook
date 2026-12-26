@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Cookbook</title>
+<!-- The same icon as the desktop shortcut, shown beside the name in the browser tab. -->
+<link rel="icon" href="cookbook.ico">
+<!-- The ?v= is a cache buster: browsers hang on to style.css/app.js quite
+     stubbornly, so bump this number after editing either file to be sure the
+     new version is actually what loads. -->
+<link rel="stylesheet" href="style.css?v=105">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#3b2a1e">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<button id="btn-toolbar-toggle" class="toolbar-fab menu-fab visible" title="Menu">☰</button>
+<button id="btn-fullscreen" class="toolbar-fab fullscreen-fab" title="Fullscreen">⛶</button>
+<div id="toolbar" class="collapsed">
+  <button id="btn-toolbar-close" class="tb-btn" title="Hide menu">✕</button>
+  <div id="toolbar-search">
+    <input type="text" id="search-input" autocomplete="off" placeholder="Search recipes, ingredients, tags…">
+  </div>
+  <button id="btn-toc" class="tb-btn" title="Table of contents">📑 Contents</button>
+  <button id="btn-add" class="tb-btn">＋ New recipe</button>
+  <div class="tb-menu">
+    <button id="btn-extras" class="tb-btn" aria-haspopup="true" aria-expanded="false" title="The week planner, shopping list, staples, conversions and the album">✦ Extras ▾</button>
+    <div id="extras-menu" class="tb-dropdown" hidden>
+      <button id="btn-plan" class="tb-menu-item" title="Plan what you're cooking this week">🗓 Week planner</button>
+      <button id="btn-shopping" class="tb-menu-item" title="Make a shopping list from several recipes">🛒 Shopping list</button>
+      <button id="btn-staples" class="tb-menu-item" title="Things you always have in, kept off shopping lists">★ Staples</button>
+      <button id="btn-conversions" class="tb-menu-item" title="Pounds, ounces, cups and oven temperatures, in the book">⚖ Common conversions</button>
+      <button id="btn-album" class="tb-menu-item" title="The photo album at the end of the book">🖼 Album</button>
+    </div>
+  </div>
+  <div class="tb-menu">
+    <button id="btn-settings" class="tb-btn" aria-haspopup="true" aria-expanded="false" title="Chapter order and backups">⚙ Settings ▾</button>
+    <div id="settings-menu" class="tb-dropdown tb-dropdown-right" hidden>
+      <button id="btn-cover" class="tb-menu-item" title="Change the title and tagline on the front cover">✎ Cover title…</button>
+      <button id="btn-chapters" class="tb-menu-item" title="Set the order chapters appear in the book">⇅ Arrange chapters…</button>
+      <button id="btn-sounds" class="tb-menu-item" title="How loud the timers and the page turns are">🔊 Sounds…</button>
+      <button id="btn-help" class="tb-menu-item" title="What everything in the book does">❓ Help</button>
+      <p class="tb-menu-heading">Backups</p>
+      <button id="btn-export" class="tb-menu-item">⭳ Save a copy…</button>
+      <button id="btn-import" class="tb-menu-item">⭱ Restore from a file…</button>
+      <button id="btn-history" class="tb-menu-item" hidden>↶ Restore an earlier day…</button>
+      <button id="btn-backup" class="tb-menu-item">🔗 Connect auto-backup</button>
+      <p id="backup-note" class="tb-menu-note"></p>
+    </div>
+  </div>
+
+  <label class="tb-scale" title="Text size">
+    <span>Aa</span>
+    <input type="range" id="font-scale" min="80" max="150" step="5" value="100">
+  </label>
+
+  <input type="file" id="import-file" accept="application/json" hidden>
+</div>
+
+<div id="book">
+
+  <!-- THE BOOK: cover, contents, and every recipe are all leaves in one
+       continuous sequence, reachable by flipping — Contents is a shortcut
+       into it, not a separate mode. -->
+  <section id="page-book" class="page-view active">
+    <!-- The page arrows sit at the book's sides and there's nothing below
+         it, so the book can have all the height the window has. The way
+         back after following a link to another recipe sits under the
+         left-hand arrow. -->
+    <div class="book-stage">
+    <div class="book-side">
+      <button id="recipe-prev-page" class="page-nav-btn" title="Previous page">‹</button>
+      <button id="btn-xref-back" class="tb-btn xref-back" hidden></button>
+    </div>
+    <div class="book-viewport" id="recipe-viewport">
+      <div class="book-leaf-slot" id="book-slot-left"></div>
+      <div class="book-leaf-slot" id="book-slot-right"></div>
+      <div class="book-flip" id="book-flip" hidden>
+        <div class="book-flip-face" id="book-flip-face"></div>
+        <div class="book-flip-shade"></div>
+      </div>
+    </div>
+    <button id="recipe-next-page" class="page-nav-btn" title="Next page">›</button>
+    </div>
+  </section>
+
+  <!-- ADD / EDIT FORM
+       One column, one scrollbar. Editing isn't reading, so this doesn't try
+       to be a two-page spread — nested scrolling panes made the wheel behave
+       differently depending on where the pointer was. -->
+  <section id="page-form" class="page-view">
+    <div class="form-sheet">
+      <h2 class="page-heading" id="form-heading">New Recipe</h2>
+      <label class="field-label">Title
+        <input type="text" id="f-title" autocomplete="off" class="field-input title-input" placeholder="Cornish Pasty">
+      </label>
+      <label class="field-label">Category
+        <span class="suggest-wrap">
+          <input type="text" id="f-category" class="field-input" placeholder="Baking" autocomplete="off" role="combobox" aria-controls="category-suggest" aria-autocomplete="list">
+          <span id="category-suggest" class="suggest" role="listbox" hidden></span>
+        </span>
+      </label>
+      <label class="field-label">Tags <span class="hint">(comma separated)</span>
+        <input type="text" id="f-tags" autocomplete="off" class="field-input" placeholder="beef, pastry, Cornish, lunch">
+      </label>
+      <div class="field-row">
+        <label class="field-label small">Prep time
+          <input type="text" id="f-prep" autocomplete="off" class="field-input" placeholder="40 min + 3 hours chilling">
+        </label>
+        <label class="field-label small">Cook time
+          <input type="text" id="f-cook" autocomplete="off" class="field-input" placeholder="55 min">
+        </label>
+        <label class="field-label small">Servings
+          <input type="text" id="f-servings" autocomplete="off" class="field-input" placeholder="6">
+        </label>
+      </div>
+
+      <div class="field-label">Photo <span class="hint">(shown above the ingredients)</span>
+        <div class="photo-field">
+          <button type="button" id="btn-choose-photo" class="tb-btn">🖼 Choose a photo…</button>
+          <button type="button" id="btn-remove-photo" class="tb-btn danger" hidden>Remove photo</button>
+          <input type="file" id="f-photo" accept="image/*" hidden>
+        </div>
+        <img id="photo-preview" class="photo-preview" alt="" hidden>
+      </div>
+
+      <div class="field-label">Reference another recipe
+        <span class="hint">(inserts a link where you were last typing)</span>
+        <div class="xref-field">
+          <select id="f-xref" class="field-input"></select>
+          <button type="button" id="btn-insert-xref" class="tb-btn">🔗 Insert link</button>
+        </div>
+      </div>
+
+      <label class="field-label">Ingredients <span class="hint">(one per line)</span>
+        <textarea id="f-ingredients" autocomplete="off" class="field-textarea" rows="12" placeholder="500g strong bread flour&#10;120g lard or white shortening&#10;125g Cornish butter&#10;1 tsp salt&#10;175ml cold water&#10;400g good quality beef skirt, cut into cubes&#10;300g potato, peeled and diced (a firm, waxy one such as Maris Peer or Wilja)&#10;150g swede, peeled and diced&#10;150g onion, peeled and sliced&#10;Salt and pepper, about 2 parts salt to 1 of pepper&#10;Beaten egg, or egg mixed with milk, to glaze"></textarea>
+      </label>
+      <label class="field-label">Instructions <span class="hint">(one step per line)</span>
+        <textarea id="f-instructions" autocomplete="off" class="field-textarea" rows="15" placeholder="Mix the salt into the flour in a large bowl&#10;Rub both fats in lightly until the mixture looks like breadcrumbs&#10;Add the water, bring it together and knead until the pastry is elastic (it takes longer than ordinary pastry; a mixer is fine)&#10;Cover with cling film and chill for 3 hours: fresh pastry is almost impossible to roll and shape&#10;Roll the pastry out and cut circles about 20cm across (a side plate makes a good guide)&#10;Layer the vegetables and beef on the pastry, seasoning each layer with a good pinch of salt and a gentle pinch of pepper&#10;Brush the edge with water, fold the pastry over the filling and squeeze the edges firmly together&#10;Crimp by pressing down and twisting the edge over between finger and thumb all the way along, then tuck the corners under&#10;Glaze with the beaten egg&#10;Bake at 165°C fan for 50–55 minutes, until golden"></textarea>
+      </label>
+      <label class="field-label">Notes
+        <textarea id="f-notes" autocomplete="off" class="field-textarea" rows="3" placeholder="Make sure they&#x27;re piping hot all the way through before eating. They freeze well: freeze them glazed but unbaked, then bake from frozen a little cooler and for a few minutes longer."></textarea>
+      </label>
+      <label class="field-label">Source <span class="hint">(where you found it)</span>
+        <input type="text" id="f-source" autocomplete="off" class="field-input" placeholder="Cornish Pasty Association">
+      </label>
+      <div class="recipe-actions">
+        <button id="btn-save" class="tb-btn primary">✓ Save recipe</button>
+        <button id="btn-cancel" class="tb-btn">✕ Cancel</button>
+        <button id="btn-delete" class="tb-btn danger" hidden>🗑 Delete recipe</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- A PHOTOGRAPH
+       Its own small form: the picture, a caption, the date it was taken
+       (which decides where it falls in the album), and optionally the
+       recipe it was made from. -->
+  <section id="page-photo" class="page-view">
+    <div class="form-sheet">
+      <h2 class="page-heading" id="photo-form-heading">Add a Photograph</h2>
+
+      <div class="field-label">Photographs <span class="hint">(several from the same occasion is fine)</span>
+        <div class="photo-field">
+          <button type="button" id="btn-choose-album-photo" class="tb-btn">🖼 Add photos…</button>
+          <input type="file" id="f-album-photo" accept="image/*" multiple hidden>
+        </div>
+        <div id="album-photo-strip" class="photo-strip"></div>
+      </div>
+
+      <label class="field-label">Caption <span class="hint">(a line or two — it shares the page with the photos)</span>
+        <textarea id="f-album-caption" autocomplete="off" class="field-textarea" rows="2" maxlength="200" placeholder="Sunday lunch with Mum and Dad"></textarea>
+      </label>
+
+      <label class="field-label">Date taken <span class="hint">(this is what orders the album)</span>
+        <input type="date" id="f-album-date" class="field-input">
+      </label>
+
+      <label class="field-label">Recipe this was <span class="hint">(optional)</span>
+        <select id="f-album-recipe" class="field-input"></select>
+      </label>
+
+      <div class="recipe-actions">
+        <button id="btn-save-photo" class="tb-btn primary">✓ Save</button>
+        <button id="btn-cancel-photo" class="tb-btn">✕ Cancel</button>
+        <button id="btn-remove-photo-entry" class="tb-btn danger" hidden>🗑 Remove from album</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHOPPING LIST
+       Only reachable from the toolbar. Pick the recipes you're cooking; their
+       ingredients are combined into one list you can cross things off. -->
+  <section id="page-shopping" class="page-view">
+    <div class="form-sheet">
+      <!-- The list's buttons sit in the heading itself, at the very top, so
+           they're in the same place however long the list is. -->
+      <div class="shop-head">
+        <h2 class="page-heading">Shopping List</h2>
+        <div class="shop-actions">
+        <div id="shop-actions" class="shop-actions" hidden>
+          <div class="tb-menu">
+            <button id="btn-shop-share" class="tb-btn primary" aria-haspopup="true" aria-expanded="false" title="Take the list with you">⧉ Share ▾</button>
+            <div id="shop-share-menu" class="tb-dropdown tb-dropdown-right" hidden>
+              <button id="btn-shop-copy" class="tb-menu-item" title="Copy it, to paste into a message or a note on your phone">⧉ Copy list</button>
+              <button id="btn-shop-print" class="tb-menu-item">🖨 Print</button>
+              <button id="btn-shop-qr" class="tb-menu-item" title="Show a code an iPhone's camera can read, to get the list onto the phone">▦ QR code for your iPhone</button>
+            </div>
+          </div>
+          <div class="tb-menu">
+            <button id="btn-shop-recipes" class="tb-btn" aria-haspopup="true" aria-expanded="false">✎ Change recipes ▾</button>
+            <div id="shop-recipes-menu" class="tb-dropdown tb-dropdown-right" hidden>
+              <button id="btn-shop-change" class="tb-menu-item" title="Go back to ticking recipes; what you've crossed off is kept">＋ Add or remove recipes</button>
+              <button id="btn-shop-clear" class="tb-menu-item" title="Clear the whole list and begin again">↺ Start over</button>
+            </div>
+          </div>
+        </div>
+          <button id="btn-shop-back" class="tb-btn">✕ Close</button>
+        </div>
+      </div>
+
+      <div id="shopping-pick">
+        <p class="sheet-intro">Tick the recipes you're cooking. Recipes they call for in their
+          ingredients are ticked along with them — untick any you already have made. Beside each
+          one, set how many you're cooking for and the amounts to buy follow; the recipe pages
+          themselves don't change.</p>
+        <div id="shopping-recipes"></div>
+        <div class="recipe-actions">
+          <button id="btn-shop-make" class="tb-btn primary">✓ Make the list</button>
+        </div>
+      </div>
+
+      <div id="shopping-result" hidden>
+        <p id="shopping-for" class="sheet-intro"></p>
+        <p id="shopping-count" class="shop-count"></p>
+        <form id="shop-add" class="shop-add">
+          <input type="text" id="shop-add-input" class="field-input" placeholder="Add an item — e.g. 2 pints milk, kitchen roll" autocomplete="off" aria-label="Add an item to the list">
+          <button type="submit" class="tb-btn">＋ Add item</button>
+        </form>
+        <ul id="shopping-items" class="shop-list"></ul>
+        <details id="shopping-removed-wrap" class="shop-removed" hidden>
+          <summary id="shopping-removed-summary"></summary>
+          <ul id="shopping-removed" class="shop-list"></ul>
+          <button type="button" id="btn-shop-staples" class="shop-link">Edit staples…</button>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- FRONT COVER
+       The title and tagline printed on the cover. -->
+  <section id="page-cover" class="page-view">
+    <form id="cover-form" class="form-sheet">
+      <h2 class="page-heading">Front Cover</h2>
+      <label class="field-label">Title
+        <input type="text" id="f-cover-title" class="field-input title-input" maxlength="40" placeholder="My Cookbook" autocomplete="off">
+      </label>
+      <label class="field-label">Tagline <span class="hint">(leave empty for none)</span>
+        <input type="text" id="f-cover-subtitle" class="field-input" maxlength="90" placeholder="A collection of recipes worth keeping" autocomplete="off">
+      </label>
+      <div class="recipe-actions">
+        <button type="submit" id="btn-cover-save" class="tb-btn primary">✓ Save</button>
+        <button type="button" id="btn-cover-cancel" class="tb-btn">✕ Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- STAPLES
+       Things always in the house. A shopping list still works them out, but
+       starts them under "Already have" instead of on the list. -->
+  <section id="page-staples" class="page-view">
+    <div class="form-sheet">
+      <div class="shop-head">
+        <h2 class="page-heading">Staples</h2>
+        <div class="shop-actions"><button id="btn-staples-done" class="tb-btn">✕ Close</button></div>
+      </div>
+      <p class="sheet-intro">Things you always have in. On a shopping list they start under
+        “Already have” rather than on the list — and if you've run out of one, the ↺ beside it
+        there puts it back on for that list.</p>
+      <form id="staple-add" class="shop-add">
+        <input type="text" id="staple-add-input" class="field-input" placeholder="Add a staple — e.g. olive oil, salt" autocomplete="off" aria-label="Add a staple">
+        <button type="submit" class="tb-btn">＋ Add staple</button>
+      </form>
+      <ul id="staples-list" class="shop-list"></ul>
+    </div>
+  </section>
+
+  <!-- THIS WEEK
+       Only reachable from the toolbar. Recipes against the days you'll cook
+       them, then the whole week sent to the shopping list at once. -->
+  <section id="page-plan" class="page-view">
+    <div class="form-sheet wide">
+      <div class="shop-head">
+        <h2 class="page-heading">Week Planner</h2>
+        <div class="shop-actions">
+          <button id="btn-plan-add-week" class="tb-btn" title="Add another week below, to plan further ahead">＋ Add week</button>
+          <button id="btn-plan-close" class="tb-btn">✕ Close</button>
+        </div>
+      </div>
+      <div class="plan-panes">
+        <div class="plan-recipes-pane">
+          <input type="text" id="plan-search" class="field-input" placeholder="Find a recipe…" autocomplete="off" aria-label="Find a recipe">
+          <div id="plan-recipes"></div>
+        </div>
+        <div class="plan-days-pane">
+          <p id="plan-hint" class="plan-hint"></p>
+          <div id="plan-days" class="plan-days"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COOKING
+       The recipe again for standing at the hob: one step at a time in large
+       print, ingredients to tick off, and timers. Reached from the Cook
+       button beside a recipe's title. It takes the whole window: the top
+       bar and corner buttons are put away while it's up. -->
+  <section id="page-cook" class="page-view">
+    <div class="form-sheet wide">
+      <div class="shop-head">
+        <h2 class="page-heading" id="cook-title"></h2>
+        <div class="shop-actions">
+          <span id="cook-awake" class="cook-awake" hidden>☀ Screen staying awake</span>
+          <button id="btn-cook-close" class="tb-btn">✕ Close</button>
+        </div>
+      </div>
+      <div class="cook-panes">
+        <div class="cook-ingredients">
+          <h3 class="toc-chapter" id="cook-serves">Ingredients</h3>
+          <ul id="cook-ings" class="cook-ings"></ul>
+        </div>
+        <div class="cook-main">
+          <p id="cook-notes" class="cook-notes-top" hidden></p>
+          <p class="cook-count" id="cook-count"></p>
+          <div class="cook-text" id="cook-text"></div>
+          <div class="cook-tray">
+            <div id="cook-timers" class="cook-timers"></div>
+            <button type="button" id="btn-cook-add" class="cook-add"><span>＋</span>Add a timer</button>
+            <form id="cook-add-form" class="cook-add-form" novalidate hidden>
+              <label for="cook-add-mins">Minutes</label>
+              <input type="number" id="cook-add-mins" class="field-input" min="0" max="1440" step="any" inputmode="decimal" autocomplete="off">
+              <div class="cook-keys">
+                <button type="submit" class="cook-key wide">Add</button>
+                <button type="button" id="btn-cook-add-cancel" class="cook-key quiet" title="Never mind" aria-label="Never mind">✕</button>
+              </div>
+            </form>
+          </div>
+          <p id="cook-add-error" class="cook-error"></p>
+          <div class="cook-nav">
+            <button id="btn-cook-prev" class="tb-btn">‹ Back</button>
+            <div id="cook-dots" class="cook-dots"></div>
+            <button id="btn-cook-next" class="tb-btn primary">Next step ›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HELP (Settings → Help): what everything in the book does. -->
+  <section id="page-help" class="page-view">
+    <div class="form-sheet help-sheet">
+      <div class="shop-head">
+        <h2 class="page-heading">Help</h2>
+        <div class="shop-actions"><button type="button" class="tb-btn help-back" hidden>← Back to the QR code</button><button id="btn-help-close" class="tb-btn">✕ Close</button></div>
+      </div>
+      <nav class="help-jump" aria-label="Help topics">
+        <button type="button" data-help-jump="help-book">The book</button>
+        <button type="button" data-help-jump="help-recipes">Recipes</button>
+        <button type="button" data-help-jump="help-cook">Cooking</button>
+        <button type="button" data-help-jump="help-plan">Week planner</button>
+        <button type="button" data-help-jump="help-shop">Shopping list</button>
+        <button type="button" data-help-jump="help-extras">Staples, conversions and the album</button>
+        <button type="button" data-help-jump="help-settings">Settings and backups</button>
+        <button type="button" data-help-jump="help-keys">Keys</button>
+      </nav>
+
+      <h3 class="section-label" id="help-book">The book</h3>
+      <ul>
+        <li><b>Turning pages:</b> the ‹ and › arrows either side of the book, or the ← and → keys.</li>
+        <li><b>Contents</b> lists every recipe by chapter with its page number; click one to go to it. The chapter names beside the list show just that chapter, and “All recipes” shows everything again.</li>
+        <li><b>Search</b>, in the top bar, looks through titles, chapters, tags, ingredients, methods, notes and sources, and Contents shows what matches. Putting the bar away clears it.</li>
+        <li><b>Chapters:</b> each starts with a title page decorated with its photos, and the coloured line and name across the top of every page say which chapter you’re in.</li>
+        <li><b>Links between recipes:</b> a recipe named in another (written [[Recipe name]]) shows its page number; click it to go there. “↩ Back to …” then appears under the left-hand arrow.</li>
+        <li><b>The top bar</b> is out while the book is shut and tucks itself away once you open the book or choose something from it. ☰ in the top left brings it back, ✕ at its left end puts it away, and the / key does both. While it’s out on an open book, the book shrinks a little to make room.</li>
+        <li><b>Aa</b>, at the right of the bar, sets the size of the book’s text. The ⛶ button in the top right corner is full screen.</li>
+      </ul>
+
+      <h3 class="section-label" id="help-recipes">Recipes</h3>
+      <ul>
+        <li><b>＋ New recipe</b>, in the top bar: one ingredient per line and one step per line. For the chapter, pick one from the list or type a new name. Tags help searching, and a photo goes above the ingredients. “Reference another recipe” puts a link to it wherever you were last typing.</li>
+        <li><b>Print</b> and <b>Cook</b> sit beside every recipe’s title. Print gives a clean copy without the buttons; Cook opens the cooking view.</li>
+        <li><b>Changing a recipe:</b> point at its first page and a ✎ appears at the right, just under the gold line. <b>Deleting</b> is at the bottom of that form, and asks first.</li>
+      </ul>
+
+      <h3 class="section-label" id="help-cook">Cooking</h3>
+      <ul>
+        <li><b>One step at a time</b>, in large print: Back and Next step, or ← and →, move between them. The recipe’s notes are above the first step.</li>
+        <li><b>Ingredients</b> are down the side. The ones the step in front of you uses are marked, and they tick themselves off when you move on (going back unticks them). Click any to tick or untick it yourself.</li>
+        <li><b>Timers:</b> every time a step mentions has a timer underneath, ready to start; a range such as “25–30 min” starts in the middle. − and + change it before it starts, ▶ starts and pauses, and ↺ sets it back. When one finishes it chimes and turns red: ↻ runs it again and ✓ clears it. Where a step mentions two times, a numbered disc in the words matches each to its timer.</li>
+        <li><b>＋ Add a timer</b> makes one of your own of any number of minutes; the ✕ in its corner removes it.</li>
+        <li><b>Timers keep going</b> if you go back to the book, open another recipe or switch to another window, and still chime. The window’s title also changes to say a timer is done. Closing or refreshing the cookbook loses them.</li>
+        <li>The screen is kept from dimming while the cooking view is open.</li>
+      </ul>
+
+      <h3 class="section-label" id="help-plan">Week planner <span class="help-where">(Extras)</span></h3>
+      <ul>
+        <li><b>Planning:</b> click a recipe on the left, then the day it’s for, or drag it onto a day. Planned recipes can be dragged between days and weeks.</li>
+        <li><b>serves − +</b> sets how many it’s for that day, and ✕ takes it off.</li>
+        <li><b>＋ note</b> (point at a day to see it) adds a line such as “Leftovers” or “Out”.</li>
+        <li><b>＋ Add week</b> plans further ahead. Each week has <b>Shopping list</b> (makes the shopping list from that week), <b>Print</b> (the week for the fridge, with or without its shopping), <b>Clear</b> and <b>Remove week</b>.</li>
+        <li>The plan is kept in this browser only, not in the backup.</li>
+      </ul>
+
+      <h3 class="section-label" id="help-shop">Shopping list <span class="help-where">(Extras)</span></h3>
+      <ul>
+        <li><b>Choosing:</b> tick the recipes you’re cooking and set how many each is for, then “Make the list”. Recipes they use, such as a sauce, are ticked along with them; untick any you’ve already made.</li>
+        <li><b>The list</b> is grouped by part of the shop. A line’s ✕ means you already have it: it moves down to “Already have”, where ↺ puts it back. Type over an amount to change it, or clear it to leave it blank.</li>
+        <li><b>⋯</b> on a line moves it to another part of the shop, combines it with another line that’s the same thing, or makes it a staple.</li>
+        <li><b>＋ Add item</b> puts anything else on the list.</li>
+        <li><b>Share ▾:</b> Copy list, Print (with boxes to tick), or a QR code for your iPhone. Under the code, “Opens as” chooses what the iPhone does with it: a new message with the list written in (fill in the mobile number it’s for), or a note to tick off (after the set-up below). Your choice is remembered. The codes are for iPhones only.</li>
+        <li><b>Change recipes ▾:</b> add or remove recipes, or start over.</li>
+        <li>The list is kept in this browser only, not in the backup.</li>
+      </ul>
+
+      <h4 class="help-sub help-sub-row" id="help-shortcut"><span>Setting up “Note” on an iPhone (once)</span><button type="button" class="tb-btn help-back" hidden>← Back to the QR code</button></h4>
+      <p class="help-text">The code can’t write a note by itself: it hands the list to a shortcut called “Shopping list”, which you make once in the Shortcuts app. It turns each line into a tick box in a new note. It needs iOS 18.5 or later.</p>
+      <ol>
+        <li>Open <b>Shortcuts</b> and tap <b>+</b> at the top right.</li>
+        <li>Tap the name at the top, choose <b>Rename</b>, and call it <b>Shopping list</b>, exactly like that.</li>
+        <li>Tap <b>Search Actions</b>, find <b>Create Note</b> and tap it. In the box where the note’s text goes, type <b>Shopping list</b> (it becomes the note’s title). If the step has an arrow to open more settings, open it and turn off <b>Open When Run</b> (or <b>Show Compose Sheet</b>).</li>
+        <li>Add <b>Split Text</b>. Tap its blue “Text” and choose <b>Shortcut Input</b>. Leave it splitting by <b>New Lines</b>.</li>
+        <li>Add <b>Repeat with Each</b>. It should pick up “Split Text” by itself.</li>
+        <li>Add <b>Append Checklist Item</b>, and drag it so it sits between “Repeat with Each” and “End Repeat”. Set its text to <b>Repeat Item</b> and its note to <b>Note</b> (the one from step 3).</li>
+        <li>Below “End Repeat”, add <b>Open Note</b> and set it to <b>Note</b>, so you land on the finished list.</li>
+        <li>Tap <b>Done</b>.</li>
+      </ol>
+      <p class="help-text">Then, in the QR box, choose <b>Note</b> under “Opens as” and point the camera at the code. The first time, the phone asks whether the shortcut may run and use Notes.</p>
+      <p class="help-text"><b>For another iPhone:</b> once it’s made, press and hold the shortcut, choose <b>Share</b>, then <b>Copy iCloud Link</b>, and send that link to the other phone. Opening it there and tapping <b>Get Shortcut</b> adds it, with nothing to build.</p>
+
+      <h3 class="section-label" id="help-extras">Staples, conversions and the album <span class="help-where">(Extras)</span></h3>
+      <ul>
+        <li><b>Staples</b> are things you always have in. They still come up on a shopping list but start under “Already have”; the ★ beside anything there makes it a staple, or stops it being one.</li>
+        <li><b>Common conversions</b> and <b>Meat temperatures</b> are pages at the back of the book; Contents lists them too.</li>
+        <li><b>The album</b> is at the very back. “＋ Add a photograph” is beside its heading; point at an entry for its ✎ to change or remove it, and click a photo to see it full size.</li>
+      </ul>
+
+      <h3 class="section-label" id="help-settings">Settings and backups</h3>
+      <ul>
+        <li><b>Cover title…</b> changes the title and tagline on the front cover.</li>
+        <li><b>Arrange chapters…</b> sets the order of the chapters: drag them, or use the arrows, or Sort A–Z.</li>
+        <li><b>Sounds…</b> has a slider for the timers and one for the page turns. All the way to the left is off.</li>
+        <li><b>Saving</b> happens by itself as you go, into cookbook-backup.json in the Cookbook folder, with the photos in its images folder. A copy is also kept from each of the last 30 days you used the book: <b>Restore an earlier day…</b> brings one back.</li>
+        <li><b>Save a copy…</b> downloads the whole book as one file; <b>Restore from a file…</b> brings one back, either replacing the book or adding its recipes to yours.</li>
+      </ul>
+
+      <h3 class="section-label" id="help-keys">Keys</h3>
+      <table class="help-keys">
+        <tr><th colspan="2">In the book</th></tr>
+        <tr><td>← →</td><td>Turn the page</td></tr>
+        <tr><td>/</td><td>Bring out the top bar, ready to search; again to put it away</td></tr>
+        <tr><td>Esc</td><td>Close the page you’ve opened (a form, the planner, the shopping list…)</td></tr>
+        <tr><th colspan="2">In the cooking view</th></tr>
+        <tr><td>← →</td><td>Previous and next step</td></tr>
+        <tr><td>↑ ↓</td><td>Move along the timers, on to “Add a timer”</td></tr>
+        <tr><td>Space or Enter</td><td>Start or pause that timer (or run a finished one again)</td></tr>
+        <tr><td>+ −</td><td>Lengthen or shorten it, before it starts</td></tr>
+        <tr><td>R</td><td>Set it back to the start</td></tr>
+        <tr><td>Delete</td><td>Remove one of your own timers</td></tr>
+        <tr><td>Esc</td><td>Back to the book</td></tr>
+        <tr><th colspan="2">In a list of choices</th></tr>
+        <tr><td>↑ ↓</td><td>Move up and down</td></tr>
+        <tr><td>A letter</td><td>Jump to the next choice starting with it</td></tr>
+        <tr><td>Enter</td><td>Choose it</td></tr>
+        <tr><th colspan="2">Looking at a photograph</th></tr>
+        <tr><td>← →</td><td>Previous and next photo</td></tr>
+        <tr><td>Esc</td><td>Close it</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- EARLIER VERSIONS
+       The backup file as it stood on each of the last 30 days the book was
+       used, so a mistake noticed later can be undone. -->
+  <section id="page-history" class="page-view">
+    <div class="form-sheet">
+      <div class="shop-head">
+        <h2 class="page-heading">Earlier Versions</h2>
+        <div class="shop-actions"><button id="btn-history-close" class="tb-btn">✕ Close</button></div>
+      </div>
+      <p class="sheet-intro">The book as it was last saved at each of these times, one from each
+        of the last 30 days you used it. Restoring one replaces the whole book — recipes, chapter
+        order and album — and keeps the book as it is now in this list, so you can change your mind.</p>
+      <ol id="history-list" class="cat-list"></ol>
+    </div>
+  </section>
+
+  <!-- CHAPTER ORDER
+       Categories become chapters in the book, in whatever order they're
+       arranged here. Recipes stay alphabetical inside each one. -->
+  <section id="page-categories" class="page-view">
+    <div class="form-sheet">
+      <div class="shop-head">
+        <h2 class="page-heading">Chapters</h2>
+        <div class="shop-actions">
+          <button id="btn-cat-alpha" class="tb-btn">↕ Sort A–Z</button>
+          <button id="btn-cat-done" class="tb-btn">✕ Close</button>
+        </div>
+      </div>
+      <p class="sheet-intro">Drag a chapter, or use the arrows, to set the order it appears in the book.
+        Recipes stay in alphabetical order inside each chapter.</p>
+      <ol id="category-order-list" class="cat-list"></ol>
+    </div>
+  </section>
+
+</div>
+
+<div id="print-area"></div>
+
+<!-- Full-size view of a photograph, over the top of the book. -->
+<div id="lightbox" hidden>
+  <button id="lightbox-close" title="Close (Esc)">✕</button>
+  <button id="lightbox-prev" class="lightbox-step" title="Previous">‹</button>
+  <img id="lightbox-img" alt="">
+  <button id="lightbox-next" class="lightbox-step" title="Next">›</button>
+  <div id="lightbox-caption"></div>
+</div>
+
+<!-- SOUNDS (Settings → Sounds): how loud the cooking timers are, and how
+     loud the page turns. Separate, so the book can be silent and the
+     timers not. All the way left turns either off. -->
+<div id="sound-box" class="dialog-backdrop" hidden>
+  <div class="dialog-card sound-card" role="dialog" aria-modal="true" aria-labelledby="sound-title">
+    <div class="shop-head">
+      <h2 class="page-heading" id="sound-title">Sounds</h2>
+      <div class="shop-actions"><button type="button" id="sound-close" class="tb-btn">✕ Close</button></div>
+    </div>
+    <label class="sound-row">
+      <span>Timers</span><span id="timer-sound-icon">🔔</span>
+      <input type="range" id="timer-volume" min="0" max="100" step="1" value="70" aria-label="Timer volume; all the way left is off">
+    </label>
+    <label class="sound-row">
+      <span>Page turns</span><span id="sound-icon">🔊</span>
+      <input type="range" id="sound-volume" min="0" max="100" step="1" value="45" aria-label="Page-turn volume; all the way left is off">
+    </label>
+    <p class="sound-note">All the way to the left turns a sound off. Let go of a slider to hear it.</p>
+  </div>
+</div>
+
+<!-- The list of choices for whichever chooser is open (see dressSelect).
+     One, shared, and outside the pages so nothing there can clip it. -->
+<div id="chooser-list" class="chooser-list" role="listbox" hidden></div>
+
+<!-- The shopping list as a QR code, for a phone to pick up. -->
+<div id="qr-box" class="dialog-backdrop" hidden>
+  <div class="dialog-card qr-card" role="dialog" aria-modal="true" aria-describedby="qr-note">
+    <canvas id="qr-canvas" width="10" height="10"></canvas>
+    <p id="qr-note" class="qr-note"></p>
+    <p class="qr-caveat">For iPhone only: other phones may not understand these codes.</p>
+    <div id="qr-kinds" class="qr-kinds" role="group" aria-label="What the code opens on the phone">
+      <span class="qr-kinds-label">Opens as</span>
+      <button type="button" class="qr-kind" data-qr-kind="message">Message</button>
+      <button type="button" class="qr-kind" data-qr-kind="note">Note</button>
+    </div>
+    <div id="qr-to-row" class="qr-to-row">
+      <input type="text" id="qr-to" class="field-input" autocomplete="off" spellcheck="false">
+      <span class="qr-to-hint">Kept on this computer only.</span>
+    </div>
+    <button type="button" id="qr-note-setup" class="shop-link qr-setup" hidden>How to set up the shortcut on your iPhone (once)</button>
+    <div class="dialog-buttons"><button type="button" id="qr-close" class="tb-btn primary">Close</button></div>
+  </div>
+</div>
+
+<!-- The app's own questions and warnings (see showDialog), over everything. -->
+<div id="dialog" class="dialog-backdrop" hidden>
+  <div class="dialog-card" role="alertdialog" aria-modal="true" aria-describedby="dialog-message">
+    <div id="dialog-message" class="dialog-message"></div>
+    <div id="dialog-buttons" class="dialog-buttons"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="folder.js"></script>
+<script src="setup.js"></script>
+</body>
+</html>

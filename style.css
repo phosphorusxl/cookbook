@@ -1,0 +1,1610 @@
+:root {
+  --leather: #3b2a1e;
+  --leather-dark: #2a1d14;
+  --gold: #c9a54b;
+  --gold-bright: #e0c17a;
+  --paper: #f6efdc;
+  --paper-shadow: #e8dcc0;
+  --ink: #3a2f22;
+  --ink-soft: #6b5c47;
+  --burgundy: #7a2e2e;
+  --burgundy-dark: #5c2222;
+  /* Text size inside the book. Page content is sized in em so it all keys
+     off this one number; changing it re-paginates (see applyFontScale). */
+  --book-font-scale: 1;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: radial-gradient(ellipse at center, #4a4038 0%, #2a2420 100%);
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  color: var(--ink);
+}
+
+/* ---------- Toolbar ---------- */
+/* Collapsed = display:none, not just an empty bar — it takes up zero space
+   so the book gets the full viewport height back. A small floating button
+   is the only thing left on screen to bring it back. */
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: linear-gradient(180deg, var(--leather) 0%, var(--leather-dark) 100%);
+  border-bottom: 3px solid var(--gold);
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+#toolbar.collapsed { display: none; }
+
+.toolbar-fab {
+  display: none;
+  position: fixed;
+  top: 14px;
+  z-index: 55;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--leather) 0%, var(--leather-dark) 100%);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold);
+  font-size: 1.2rem;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+}
+.toolbar-fab.visible { display: flex; align-items: center; justify-content: center; }
+.toolbar-fab:hover { background: linear-gradient(180deg, #4a3320, #3b2a1e); }
+.menu-fab { left: 14px; }
+.fullscreen-fab { right: 14px; display: flex; align-items: center; justify-content: center; transition: top 0.35s ease; }
+/* With the bar out, the corner is the bar's: the button waits just below it. */
+body.bar-open .fullscreen-fab { top: calc(var(--bar-height, 57px) + 14px); }
+:fullscreen .fullscreen-fab { top: 14px !important; }
+/* A page that has its own Close button doesn't need the corner buttons too. */
+body[data-page="page-plan"] .toolbar-fab,
+body[data-page="page-shopping"] .toolbar-fab,
+body[data-page="page-staples"] .toolbar-fab,
+body[data-page="page-history"] .toolbar-fab,
+body[data-page="page-categories"] .toolbar-fab,
+body[data-page="page-help"] .toolbar-fab { display: none !important; }
+
+/* ---------- Toolbar dropdown ---------- */
+.tb-menu { position: relative; }
+.tb-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  min-width: 230px;
+  padding: 6px;
+  background: linear-gradient(180deg, #4a3320, var(--leather-dark));
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+}
+.tb-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 9px 12px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--gold-bright);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tb-menu-item:hover { background: rgba(201,165,75,0.18); }
+/* A setting that's a slider rather than something to press: its name, then
+   the slider (the page-turn sound, where all the way left is off). */
+.tb-menu-slider { display: flex; align-items: center; gap: 12px; padding: 9px 12px; font-size: 0.85rem; color: var(--gold-bright); white-space: nowrap; }
+.tb-menu-slider input { flex: 1; min-width: 70px; accent-color: var(--gold); cursor: pointer; }
+/* A menu near the right-hand end of the bar opens leftwards, to stay on screen. */
+.tb-dropdown-right { left: auto; right: 0; }
+.tb-menu-heading {
+  margin: 8px 12px 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(201,165,75,0.3);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #b6a37c;
+}
+/* display:block above would otherwise beat the browser's [hidden] rule. */
+.tb-menu-item[hidden] { display: none; }
+.tb-menu-note {
+  margin: 6px 10px 4px;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: #b6a37c;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+/* ---------- Text size ---------- */
+.tb-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold-bright);
+  font-size: 0.85rem;
+}
+.tb-scale input[type="range"] {
+  width: 110px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+/* Fullscreen mode: just the book, none of the surrounding chrome. */
+:fullscreen { background: var(--leather-dark); }
+:fullscreen #toolbar,
+:fullscreen .menu-fab { display: none !important; }
+:fullscreen #book { margin: 0 auto; padding: 0; max-width: none; }
+
+.tb-btn {
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, #6b4a30, #4a3320);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+.tb-btn:hover { background: linear-gradient(180deg, #7d5838, #59401f); transform: translateY(-1px); }
+.tb-btn:active { transform: translateY(0); }
+.tb-btn.primary { background: linear-gradient(180deg, #8a6a3a, #6b4f24); }
+.tb-btn.danger { background: linear-gradient(180deg, var(--burgundy), var(--burgundy-dark)); color: #f2dede; }
+
+#toolbar-search { flex: 1; min-width: 160px; }
+#search-input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--gold);
+  background: #fdf8ec;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+#search-input:focus { outline: 2px solid var(--gold-bright); }
+
+/* ---------- Book container ---------- */
+#book {
+  max-width: 1100px;
+  margin: 36px auto 60px;
+  padding: 0 16px;
+}
+
+.page-view { display: none; }
+.page-view.active { display: block; animation: pageIn 0.35s ease; }
+
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- Cover ----------
+   A real leather-and-gold cover, not just a fancier paper page. It carries
+   its own full-bleed background so it looks right wherever its markup ends
+   up rendered — the static leaf slot or the flip animation's face — without
+   the surrounding book chrome needing to know a cover is showing. */
+.cover-page {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 30px;
+  position: relative;
+  background:
+    repeating-linear-gradient(115deg, rgba(0,0,0,0.05) 0 2px, transparent 2px 6px),
+    linear-gradient(160deg, #4a3320 0%, var(--leather) 50%, #2f2116 100%);
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.5);
+}
+.cover-page::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 2px solid var(--gold);
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0.7;
+}
+.cover-page-ornament { font-size: 2rem; color: var(--gold); margin: 10px 0; }
+.cover-page-title {
+  /* A title of your own may be long or one long word: let it wrap, and
+     break inside a word if it must, rather than run off the cover. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  color: var(--gold-bright);
+  letter-spacing: 0.04em;
+  margin: 10px 0;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+}
+.cover-page-subtitle {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #d8c39a;
+  font-style: italic;
+  font-size: 1.05rem;
+  margin-bottom: 20px;
+}
+.cover-page-count { color: #b6a37c; margin-top: 22px; font-size: 0.85rem; font-style: italic; }
+
+/* ---------- Edit form ----------
+   Deliberately NOT a two-page spread. It used to be two columns that each
+   scrolled, inside a page that also scrolled, with textareas that scrolled
+   too — so the wheel did something different depending on where the pointer
+   was. Now it's one column with no inner scrollers: the page scrolls, and
+   the textareas grow to fit (see autoGrow in app.js). */
+.form-sheet {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 34px 38px 28px;
+  background: var(--paper);
+  border-radius: 6px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  background-image: repeating-linear-gradient(180deg, rgba(0,0,0,0.015) 0 2px, transparent 2px 4px);
+}
+
+.photo-field { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.xref-field { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.xref-field .chooser { flex: 1; min-width: 180px; margin-top: 0; }
+.photo-preview {
+  display: block;
+  margin-top: 12px;
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 4px;
+  border: 1px solid var(--paper-shadow);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+}
+.photo-preview[hidden] { display: none; }
+
+/* Thumbnails of the photographs on an album entry, each removable. */
+.photo-strip { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.photo-strip:empty { display: none; }
+.photo-thumb { position: relative; }
+.photo-thumb img {
+  display: block;
+  width: 120px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--paper-shadow);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+}
+.photo-thumb button {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 0.7em;
+  line-height: 1;
+  cursor: pointer;
+  color: #f2dede;
+  background: var(--burgundy);
+  border: 1px solid var(--burgundy-dark);
+  border-radius: 50%;
+}
+.photo-thumb button:hover { background: var(--burgundy-dark); }
+
+/* ---------- Shopping list ---------- */
+.shop-pick {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 7px 4px;
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+}
+.shop-pick-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  gap: 4px 10px;
+  cursor: pointer;
+}
+.shop-pick input[type="checkbox"] { accent-color: var(--burgundy); transform: translateY(1px); cursor: pointer; }
+/* How many you're cooking for — sits at the end of a ticked recipe's row. */
+.shop-serves {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 0.85em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.shop-serves-input {
+  width: 3.2em;
+  padding: 1px 0;
+  font: inherit;
+  text-align: center;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(0,0,0,0.25);
+  -moz-appearance: textfield;
+}
+.shop-serves-input:focus { outline: none; border-bottom-color: var(--burgundy); }
+.shop-serves-input::-webkit-outer-spin-button,
+.shop-serves-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.shop-step {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1px solid rgba(0,0,0,0.15);
+  border-radius: 50%;
+}
+.shop-step:hover { background: var(--burgundy); color: var(--paper); border-color: var(--burgundy); }
+.shop-pick-title { font-size: 1.02em; }
+.shop-note { font-size: 0.8em; font-style: italic; color: var(--ink-soft); }
+#shopping-recipes { margin-bottom: 22px; }
+#shopping-recipes .toc-chapter:first-child { margin-top: 0; }
+
+.shop-count { margin: -8px 0 10px; font-size: 0.85em; color: var(--ink-soft); font-style: italic; }
+/* The finished list uses the width of the window: the sheet widens and the
+   list flows into as many columns as fit, read down each in turn. */
+/* Wider than the column the rest of the app sits in, so it's centred on the
+   window itself rather than inside that column. */
+.form-sheet.wide {
+  /* Short of the full width, to stay clear of the two round buttons that
+     float in the top corners. */
+  width: min(1500px, calc(100vw - 150px));
+  max-width: none;
+  margin-left: 50%;
+  transform: translateX(-50%);
+}
+/* On a narrow window there's no room to spare, so it fills the usual column. */
+@media (max-width: 900px) {
+  .form-sheet.wide { width: auto; margin-left: auto; transform: none; }
+}
+.shop-list {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  column-width: 300px;
+  column-gap: 44px;
+  column-rule: 1px solid rgba(0,0,0,0.08);
+}
+.shop-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  row-gap: 2px;
+  align-items: center;
+  padding: 3px 4px;
+  border-bottom: 1px solid rgba(0,0,0,0.07);
+  break-inside: avoid;
+}
+.shop-main { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.shop-name { font-size: 1.02em; }
+.shop-qty { color: var(--burgundy); white-space: nowrap; font-size: 0.95em; }
+/* The amount is a box you can type over. It looks like plain text until the
+   pointer is on its row, so the list still reads as a list. */
+.shop-qty-input {
+  font-family: inherit;
+  text-align: right;
+  max-width: 55%;
+  padding: 1px 2px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px dashed transparent;
+  border-radius: 0;
+}
+.shop-item:hover .shop-qty-input, .shop-qty-input:focus { border-bottom-color: rgba(122,46,46,0.45); }
+.shop-qty-input:focus { outline: none; border-bottom-style: solid; }
+.shop-qty-input.edited { font-style: italic; border-bottom-color: rgba(122,46,46,0.3); }
+/* Adding something that isn't in any recipe. */
+/* The heading and, on the finished list, its buttons: one line across the
+   very top of the sheet, sharing the gold rule a heading normally has. */
+.shop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin: 0 0 18px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--gold);
+}
+.shop-head .page-heading { margin: 0; padding: 0; border: none; }
+.shop-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.shop-actions[hidden] { display: none; }
+.shop-add { display: flex; align-items: flex-end; gap: 10px; max-width: 560px; margin: 0 0 16px; }
+.shop-add .field-input { flex: 1; width: auto; min-width: 0; margin-top: 0; }
+.shop-add .tb-btn { white-space: nowrap; }
+.shop-buttons { grid-column: 2; display: flex; gap: 4px; }
+/* With a mouse, a line's buttons appear when you point at it (or tab into
+   it), so the list reads as a list. On a touchscreen they're always there. */
+@media (hover: hover) {
+  .shop-buttons { opacity: 0; transition: opacity 0.12s; }
+  .shop-item:hover .shop-buttons, .shop-item:focus-within .shop-buttons { opacity: 1; }
+}
+/* What a combined line is made of, and the chooser for combining one: both
+   sit under the line they belong to, the full width of it. */
+.shop-parts, .shop-panel { grid-column: 1 / -1; font-size: 0.85em; color: var(--ink-soft); }
+.shop-parts { font-style: italic; }
+/* Stacked, each chooser the width of its column, so a long name in one
+   can't push it out past the edge. */
+.shop-panel { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 4px 0 4px; }
+.shop-panel-line { display: flex; align-items: center; gap: 8px; }
+.shop-panel-line span { white-space: nowrap; }
+.shop-panel-line .chooser { flex: 1; min-width: 0; }
+.shop-panel > .shop-link { align-self: flex-start; }
+.shop-panel-line .shop-link { margin-left: auto; }
+/* The name of a part of the shop, above the items found there. */
+.shop-list .shop-item .shop-section {
+  grid-column: 1 / -1;
+  /* The same above every heading, the first included, so columns that
+     start with one line up along the top. */
+  margin: 10px -4px 3px;
+  padding: 0 4px 4px;
+  border-bottom: 1px solid rgba(0,0,0,0.12);
+}
+.shop-panel select, .plan-add {
+  font: inherit;
+  color: var(--ink);
+  max-width: 100%;
+  padding: 3px 6px;
+  background: var(--paper);
+  border: 1px solid rgba(0,0,0,0.2);
+  border-radius: 3px;
+}
+.shop-link {
+  padding: 0;
+  font: inherit;
+  font-style: normal;
+  color: var(--burgundy);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+.shop-toggle {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 0.7em;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1px solid rgba(0,0,0,0.15);
+  border-radius: 50%;
+}
+.shop-toggle:hover { background: var(--burgundy); color: var(--paper); border-color: var(--burgundy); }
+/* Staples: a small star after the name says it is one; the ★ button beside
+   anything under "Already have" makes it one, or stops it being one. */
+.shop-item.staple .shop-name::after { content: ' ★'; font-size: 0.75em; color: var(--gold); text-decoration: none; display: inline-block; }
+.shop-star.on { color: var(--gold); border-color: var(--gold); }
+.shop-staple-line { cursor: pointer; }
+.shop-staple-line input { accent-color: var(--burgundy); cursor: pointer; }
+#btn-shop-staples { font-size: 0.85em; }
+.shop-item.removed .shop-name,
+.shop-item.removed .shop-qty { text-decoration: line-through; color: var(--ink-soft); }
+.shop-removed { margin: 0 0 18px; }
+.shop-removed[hidden] { display: none; }
+.shop-removed summary { cursor: pointer; color: var(--ink-soft); font-style: italic; font-size: 0.9em; margin-bottom: 6px; }
+
+/* ---------- This week ---------- */
+/* Two panes: recipes to pick from on the left, the days on the right. */
+.plan-panes { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.3fr); gap: 30px; align-items: start; }
+@media (max-width: 900px) { .plan-panes { grid-template-columns: minmax(0, 1fr); } }
+.plan-recipes-pane .field-input { margin: 0 0 6px; }
+#plan-recipes .toc-chapter { margin: 16px 0 4px; }
+.plan-pick {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px;
+  text-align: left;
+  font-family: inherit;
+  font-size: 1em;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.plan-pick:hover { background: rgba(0,0,0,0.045); }
+.plan-pick.picked { color: var(--burgundy); background: rgba(122,46,46,0.1); border-color: var(--burgundy); }
+.plan-pick.dragging, .plan-entry.dragging { opacity: 0.4; }
+.plan-pick-days { font-size: 0.78em; font-style: italic; color: var(--ink-soft); white-space: nowrap; }
+/* One side stays in view while the other scrolls (see settlePlanPanes). */
+.pane-sticky { position: sticky; top: 14px; }
+.pane-scroll { max-height: calc(100vh - 28px); overflow-y: auto; padding-right: 6px; }
+/* One week: its name, its own buttons, and its seven days. */
+.plan-week + .plan-week { margin-top: 26px; padding-top: 20px; border-top: 1px solid rgba(0,0,0,0.12); }
+.plan-week-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.plan-week-title { margin: 0; font-size: 1.15em; font-weight: normal; letter-spacing: 0.03em; color: var(--burgundy); }
+.plan-week-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-week-actions .tb-btn { padding: 5px 11px; font-size: 0.78rem; }
+.plan-hint { min-height: 1.5em; margin: 0 0 12px; font-size: 0.9em; font-style: italic; color: var(--ink-soft); }
+.plan-hint strong { font-style: normal; font-weight: normal; color: var(--burgundy); }
+/* Three to a row, with a short last row centred: Sunday sits in the middle
+   under Tuesday and Friday rather than out at the left. */
+.plan-days { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.plan-day {
+  flex: 1 1 calc((100% - 24px) / 3);
+  max-width: calc((100% - 24px) / 3);
+  min-width: 200px;
+  box-sizing: border-box;
+  min-height: 96px;
+  padding: 10px 12px 12px;
+  background: rgba(255,255,255,0.35);
+  border: 1px solid rgba(0,0,0,0.12);
+  border-radius: 5px;
+}
+.plan-day .toc-chapter { margin: 0 0 6px; }
+.plan-day.can-place { border-style: dashed; border-color: var(--burgundy); cursor: pointer; }
+.plan-day.can-place:hover, .plan-day.drop-target { background: rgba(201,165,75,0.18); }
+.plan-list { list-style: none; margin: 0; padding: 0; }
+/* The name on its own line, how many it's for and the remove button under it:
+   a day's card is too narrow for all three side by side. */
+.plan-entry { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 5px 0; border-bottom: 1px solid rgba(0,0,0,0.07); cursor: grab; }
+.plan-entry:last-child { border-bottom: none; }
+.plan-title { grid-column: 1 / -1; text-align: left; font-size: 1em; color: var(--ink); text-decoration: none; }
+.plan-title:hover { color: var(--burgundy); text-decoration: underline; }
+.plan-entry .shop-serves { margin-left: 0; }
+.plan-empty, .plan-place { margin: 2px 0 0; font-size: 0.85em; font-style: italic; color: var(--ink-soft); }
+/* A plain note on a day ("Leftovers"): one line, in italics, with its ✕. */
+.plan-note { grid-template-columns: 1fr auto; }
+.plan-note-text { font-style: italic; color: var(--ink-soft); overflow-wrap: anywhere; }
+.plan-note-add { display: block; margin-top: 4px; font-size: 0.8em; text-decoration: none; opacity: 0; transition: opacity 0.12s; }
+.plan-day:hover .plan-note-add, .plan-note-add:focus-visible { opacity: 1; }
+@media (hover: none) { .plan-note-add { opacity: 1; } }
+.plan-note-form { margin: 4px 0 0; }
+.plan-note-form .field-input { margin: 0; padding: 3px 2px; font-size: 0.9em; }
+.plan-place { color: var(--burgundy); }
+/* Too narrow for three to a row: the days go two across, then one. */
+@media (max-width: 1100px) { .plan-day { flex-basis: calc((100% - 12px) / 2); max-width: calc((100% - 12px) / 2); } }
+@media (max-width: 620px) { .plan-day { flex-basis: 100%; max-width: 100%; } }
+/* A menu that opens upwards, for a button at the foot of the window. */
+.tb-dropdown-up { top: auto; bottom: calc(100% + 8px); }
+
+/* ---------- Common conversions (a page in the book) ---------- */
+.conv-label { margin-top: 16px; }
+.conv-table { width: 100%; border-collapse: collapse; font-size: 0.95em; }
+.conv-table td, .conv-table th { padding: 3px 4px; border-bottom: 1px solid rgba(0,0,0,0.06); text-align: left; }
+.conv-table td:last-child { text-align: right; color: var(--burgundy); white-space: nowrap; }
+/* The oven table has four equal columns rather than a name and a figure. */
+.conv-grid td, .conv-grid th { width: 25%; text-align: center; }
+.conv-grid td:last-child { text-align: center; color: inherit; }
+.conv-grid td:first-child { color: var(--burgundy); }
+.conv-grid th { font-weight: normal; font-style: italic; color: var(--ink-soft); font-size: 0.9em; }
+/* The meat table: what it is, then two narrow columns of figures. */
+.conv-temps th { font-weight: normal; font-style: italic; color: var(--ink-soft); font-size: 0.9em; }
+.conv-temps td:nth-child(n+2), .conv-temps th:nth-child(n+2) { width: 3.6em; text-align: right; color: var(--burgundy); white-space: nowrap; }
+.conv-temps th:nth-child(n+2) { color: var(--ink-soft); }
+/* It follows straight on from the tables before it; at the top of a page
+   the page itself removes this gap. */
+.page-heading.conv-heading { margin-top: 28px; }
+.conv-note { margin: 10px 0 0; font-size: 0.85em; font-style: italic; line-height: 1.5; color: var(--ink-soft); }
+
+/* ---------- Chapter order page ---------- */
+.sheet-intro {
+  color: var(--ink-soft);
+  font-size: 0.92em;
+  line-height: 1.55;
+  margin: -6px 0 22px;
+}
+.cat-list { list-style: none; margin: 0 0 26px; padding: 0; }
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  margin-bottom: 8px;
+  background: var(--paper-shadow);
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 4px;
+  cursor: grab;
+}
+.cat-row.dragging { opacity: 0.4; cursor: grabbing; }
+.cat-grip { color: var(--ink-soft); font-size: 1.1em; letter-spacing: -2px; }
+.cat-name { flex: 1; font-size: 1.05em; }
+.cat-count { color: var(--ink-soft); font-size: 0.85em; font-style: italic; }
+.cat-moves { display: flex; gap: 4px; }
+.cat-move {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 0.7em;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid rgba(0,0,0,0.15);
+  border-radius: 3px;
+}
+.cat-move:hover:not(:disabled) { background: var(--burgundy); color: var(--paper); }
+.cat-move:disabled { opacity: 0.3; cursor: default; }
+.cat-empty { color: var(--ink-soft); font-style: italic; padding: 16px 4px; }
+/* Earlier versions borrow the chapter rows, but they aren't draggable. */
+.history-row { cursor: default; flex-wrap: wrap; }
+
+/* ---------- Recipe book pagination (real page-turns, no scrolling) ---------- */
+/* Width and height are set inline by JS (see getBookDimensions in app.js) so
+   pages keep realistic book proportions instead of stretching to fill
+   whatever horizontal space the layout happens to offer. */
+.book-viewport {
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+  background: var(--paper);
+  border-radius: 6px;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.55);
+  box-sizing: border-box;
+  /* The board is narrower when the cover is showing than when the book is
+     open, so ease that change instead of snapping — it reads as the book
+     opening up as the cover swings away. */
+  transition: width 0.5s cubic-bezier(.4,0,.6,1);
+  background-image: repeating-linear-gradient(180deg, rgba(0,0,0,0.015) 0 2px, transparent 2px 4px);
+}
+.book-viewport::before {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 50%;
+  width: 6px;
+  margin-left: -3px;
+  background: linear-gradient(90deg, rgba(0,0,0,0.15), rgba(0,0,0,0.04) 40%, rgba(0,0,0,0.04) 60%, rgba(0,0,0,0.15));
+  pointer-events: none;
+  z-index: 2;
+}
+.book-viewport.solo-view::before { display: none; }
+.book-leaf-slot {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  /* Also applies to the off-screen measuring div in packBlocksIntoLeaves,
+     which carries this class — so pagination measures at the same size the
+     reader actually sees. */
+  font-size: calc(1rem * var(--book-font-scale));
+}
+.book-flip-face { font-size: calc(1rem * var(--book-font-scale)); }
+.book-leaf-content {
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.book-leaf-content > *:first-child { margin-top: 0; }
+.book-folio {
+  text-align: center;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 0.75em;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  padding-top: 4px;
+}
+
+/* The turning leaf. It covers a whole visible half of the book (outer edge
+   to spine, top to bottom) — sized to just the text block it read as a
+   short card floating inside the book instead of as the page itself.
+   Plain 2D transforms only: a 3D rotateY of something this large under
+   perspective shrinks its height as well as its width, which looked broken
+   rather than like paper. */
+.book-flip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: 0 0 28px rgba(0,0,0,0.35);
+}
+.book-flip-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--paper);
+}
+.book-flip-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(to right, rgba(0,0,0,0.35), rgba(0,0,0,0.05));
+}
+
+/* A turn is two halves: the leaf collapses into the spine on the side it
+   came from, then grows back out of the spine on the side it lands on. */
+@keyframes bookFlipOut {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+@keyframes bookFlipIn {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes bookFlipShadeIn {
+  from { opacity: 0; }
+  to   { opacity: 0.5; }
+}
+@keyframes bookFlipShadeOut {
+  from { opacity: 0.5; }
+  to   { opacity: 0; }
+}
+
+/* ---------- The book page ----------
+   The book with an arrow either side of it and nothing beneath. Sized in
+   getBookDimensions so the whole lot fits the window: the numbers there
+   (BOOK_SPACE_ABOVE, BOOK_SPACE_BELOW, BOOK_ARROWS_WIDTH) match these. */
+body:not([data-page]) #book, body[data-page="page-book"] #book { margin-top: 14px; margin-bottom: 0; }
+.book-stage { display: flex; align-items: center; justify-content: center; gap: 18px; transform-origin: top center; transition: transform 0.35s ease; }
+/* Under the left-hand arrow: the way back after following a link. */
+.book-side { position: relative; display: flex; }
+.xref-back { position: absolute; top: calc(100% + 12px); right: 0; width: max-content; max-width: 150px; white-space: normal; text-align: right; line-height: 1.3; font-size: 0.78rem; }
+.xref-back[hidden] { display: none; }
+.album-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.book-stage .book-viewport { flex: none; margin: 0; }
+.book-stage .page-nav-btn { flex: none; }
+.book-under { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; min-height: 36px; margin-top: 12px; }
+.book-under[hidden] { display: none; }
+.book-under .recipe-actions { margin-top: 0; }
+@media (max-width: 760px) {
+  /* No room at the sides on a phone: the arrows go under the page. */
+  .book-stage { flex-wrap: wrap; gap: 12px 40px; }
+  .book-stage .book-viewport { order: -1; flex-basis: 100%; }
+}
+.page-nav-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #6b4a30, #4a3320);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold);
+  font-size: 1.3rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.page-nav-btn:hover:not(:disabled) { background: linear-gradient(180deg, #7d5838, #59401f); }
+.page-nav-btn:disabled { opacity: 0.3; cursor: default; }
+.page-indicator { color: #cbb98a; font-style: italic; font-size: 0.85rem; min-width: 110px; text-align: center; }
+
+.page-heading {
+  font-size: 1.7em;
+  color: var(--burgundy);
+  border-bottom: 2px solid var(--gold);
+  padding-bottom: 10px;
+  margin: 0 0 18px;
+  letter-spacing: 0.02em;
+}
+/* ---------- Which chapter a page is in ---------- */
+/* Across the top of every numbered page: a line in the chapter's colour and
+   its name beneath, towards the outer edge like a printed running head. */
+.book-head {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding-top: 5px;
+  border-top: 4px solid var(--chapter);
+  font-size: 0.62em;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--chapter);
+}
+#book-slot-right .book-head { text-align: right; }
+/* The same colour beside the chapter's name in Contents. */
+.toc-swatch { display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.7em; border-radius: 2px; vertical-align: -1px; }
+.toc-chapter-link { cursor: pointer; }
+.toc-chapter-link:hover { text-decoration: underline; }
+
+/* ---------- A chapter's title page ---------- */
+.chapter-page {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6% 4%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5em;
+  text-align: center;
+}
+.chapter-page-top { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.55em; max-width: 100%; }
+.chapter-page-rule { width: 64px; height: 4px; border-radius: 2px; background: var(--chapter); }
+.chapter-page-title {
+  margin: 0.25em 0 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 2.3em;
+  font-weight: normal;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  color: var(--chapter);
+}
+.chapter-page-count { margin: 0 0 0.3em; font-size: 0.9em; font-style: italic; letter-spacing: 0.08em; color: var(--ink-soft); }
+/* Tiles of a set shape, so the page is the same height whatever the
+   photographs are and can't spill. */
+.chapter-page-photos { flex: 0 1 auto; min-height: 0; width: 100%; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chapter-page-photos.count-1 { grid-template-columns: 1fr; }
+.chapter-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid rgba(0,0,0,0.25);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  cursor: zoom-in;
+}
+.count-2 .chapter-photo { aspect-ratio: 3 / 4; }
+.count-3 .chapter-photo:first-child { grid-column: 1 / -1; aspect-ratio: 2 / 1; }
+/* No photographs yet: the recipes in the chapter, as a quiet list. */
+.chapter-page-titles { display: flex; flex-direction: column; gap: 0.45em; max-width: 100%; font-style: italic; color: var(--ink-soft); }
+
+/* ---------- The photo album ---------- */
+/* The photo's height is fixed for the same reason a recipe photo's is:
+   pagination measures the page before any image has loaded, so a picture
+   that sized itself to its own proportions would shift the layout
+   afterwards and push the caption off the bottom of the page.
+   Contained rather than cropped — these are people, not illustrations. */
+.album-entry {
+  /* Space sits BETWEEN entries, never after the last one: a trailing bottom
+     margin counts toward the page even when the entry itself just fits, and
+     a block that doesn't fit gets a page to itself and overflows it. */
+  margin: 0;
+  position: relative;
+}
+/* A line of entries sitting side by side; lines stack down the page. Space
+   sits between lines, never after the last, for the same reason as below. */
+.album-line { display: flex; align-items: flex-start; gap: 18px; }
+.album-line + .album-line { margin-top: 22px; }
+.album-entry { flex: none; }
+/* Rows of photographs, each sized to its own proportions by justifyPhotos.
+   Width and height are set inline per picture, so the frame sits tight
+   against the photograph instead of leaving pale margins around it. */
+.album-grid { display: flex; flex-direction: column; gap: 6px; }
+.album-row { display: flex; gap: 6px; }
+/* The frame belongs to the photograph, not to a box it sits inside: prints
+   laid on the page rather than mounted in a fixed rectangle, so there's no
+   pale margin left over beside a picture that doesn't fill the width. */
+.album-photo {
+  display: block;
+  cursor: zoom-in;
+  object-fit: cover;
+  border: 1px solid rgba(0,0,0,0.18);
+  border-radius: 2px;
+  box-shadow: 0 2px 7px rgba(0,0,0,0.22);
+}
+.album-caption { padding: 10px 1px 0; }
+.album-text { font-size: 0.95em; line-height: 1.5; }
+.album-date {
+  font-size: 0.8em;
+  font-style: italic;
+  color: var(--ink-soft);
+  margin-top: 3px;
+}
+.album-recipe { margin-top: 5px; font-size: 0.9em; }
+.album-count {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.72em;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+/* ---------- Full-size photograph ---------- */
+#lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 16, 12, 0.94);
+  cursor: zoom-out;
+}
+#lightbox[hidden] { display: none; }
+
+/* ---------- The app's own dialogs ---------- */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 16, 12, 0.6);
+}
+.dialog-backdrop[hidden] { display: none; }
+.dialog-card {
+  width: min(460px, 100%);
+  padding: 26px 28px 22px;
+  background: var(--paper);
+  background-image: repeating-linear-gradient(180deg, rgba(0,0,0,0.015) 0 2px, transparent 2px 4px);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  animation: pageIn 0.18s ease;
+}
+.dialog-message { color: var(--ink); font-size: 1.02rem; line-height: 1.55; }
+.dialog-message p { margin: 0 0 0.8em; }
+.dialog-message p:last-child { margin-bottom: 0; }
+.dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.dialog-buttons .tb-btn:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+/* Settings → Sounds: a name, an icon and a slider for each sound. */
+.sound-card { width: min(440px, 100%); }
+.sound-card .shop-head { margin-bottom: 12px; }
+.sound-row { display: grid; grid-template-columns: 6.5em 1.6em 1fr; align-items: center; gap: 8px; padding: 10px 0; font-size: 1rem; color: var(--ink); }
+.sound-row input { width: 100%; accent-color: var(--burgundy); cursor: pointer; }
+.sound-note { margin: 10px 0 0; font-size: 0.85rem; font-style: italic; line-height: 1.5; color: var(--ink-soft); }
+/* The QR code: on plain white, which is what a camera reads best. */
+.qr-card { width: auto; max-width: calc(100vw - 40px); text-align: center; margin: auto 0; }
+#qr-box { overflow-y: auto; align-items: flex-start; }
+#qr-canvas { display: block; margin: 0 auto; background: #fff; image-rendering: pixelated; }
+.qr-note { margin: 14px 0 0; max-width: 34em; font-size: 0.92rem; line-height: 1.5; color: var(--ink-soft); }
+.qr-card .dialog-buttons { justify-content: center; margin-top: 16px; }
+.qr-caveat { margin: 4px auto 0; font-size: 0.82rem; font-style: italic; color: var(--burgundy); }
+.qr-note { margin-left: auto; margin-right: auto; }
+.qr-kinds { display: flex; justify-content: center; align-items: center; margin-top: 12px; font-size: 0.85rem; }
+.qr-kinds-label { margin-right: 10px; color: var(--ink-soft); font-style: italic; }
+.qr-kind {
+  padding: 4px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--gold);
+  border-left-width: 0;
+  cursor: pointer;
+}
+.qr-kind:first-of-type { border-left-width: 1px; border-radius: 4px 0 0 4px; }
+.qr-kind:last-of-type { border-radius: 0 4px 4px 0; }
+.qr-kind:hover { background: rgba(201,165,75,0.14); }
+.qr-kind.active { background: rgba(201,165,75,0.32); font-weight: bold; }
+.qr-kind:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; }
+.qr-to-row { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin-top: 10px; font-size: 0.85rem; }
+.qr-to-row[hidden] { display: none; }
+.qr-to-row .field-input { width: 17em; margin: 0; padding: 3px 2px; font-size: 0.95em; text-align: center; }
+.qr-to-hint { color: var(--ink-soft); font-style: italic; }
+#lightbox-img {
+  max-width: 92vw;
+  max-height: 84vh;
+  object-fit: contain;
+  border-radius: 3px;
+  box-shadow: 0 18px 60px rgba(0,0,0,0.7);
+  cursor: default;
+}
+#lightbox-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  text-align: center;
+  color: #e8dcc0;
+  font-size: 0.9rem;
+  font-style: italic;
+  padding: 0 60px;
+  pointer-events: none;
+}
+#lightbox-close,
+.lightbox-step {
+  position: absolute;
+  background: rgba(246,239,220,0.12);
+  color: var(--gold-bright);
+  border: 1px solid rgba(201,165,75,0.5);
+  border-radius: 50%;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+}
+#lightbox-close { top: 18px; right: 18px; width: 42px; height: 42px; font-size: 1.1rem; }
+.lightbox-step { top: 50%; transform: translateY(-50%); width: 46px; height: 46px; font-size: 1.6rem; }
+#lightbox-prev { left: 16px; }
+#lightbox-next { right: 16px; }
+#lightbox-close:hover,
+.lightbox-step:hover { background: rgba(201,165,75,0.3); }
+.lightbox-step[hidden] { display: none; }
+.album-edit {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 0.75em;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--ink);
+  background: rgba(246,239,220,0.9);
+  border: 1px solid rgba(0,0,0,0.18);
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.album-entry:hover .album-edit,
+.album-edit:focus-visible { opacity: 1; }
+.album-edit:hover { background: var(--burgundy); color: var(--paper); }
+
+/* Cross-reference to another recipe, written [[Recipe Title]] in the text.
+   Reads like a cookbook's "see p. 24" and turns to that page when clicked. */
+.xref {
+  color: var(--burgundy);
+  cursor: pointer;
+  border-bottom: 1px dotted var(--burgundy);
+}
+.xref:hover { background: rgba(122, 46, 46, 0.09); }
+.xref:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.xref-page {
+  font-size: 0.82em;
+  font-style: italic;
+  color: var(--ink-soft);
+  margin-left: 0.35em;
+}
+/* A name that doesn't match any recipe stays visible so the typo is obvious. */
+.xref-missing {
+  color: var(--ink-soft);
+  cursor: help;
+  border-bottom: 1px dotted var(--ink-soft);
+}
+
+.section-label {
+  font-size: 1em;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+  margin: 20px 0 8px;
+  border-bottom: 1px solid var(--paper-shadow);
+  padding-bottom: 4px;
+}
+
+/* ---------- Table of Contents ---------- */
+.category-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+.category-chip {
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 0.95em;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+}
+.category-chip:hover { background: var(--paper-shadow); }
+.category-chip.active { background: var(--burgundy); color: var(--paper); }
+.category-chip .count { opacity: 0.7; font-size: 0.85em; }
+.toc-stats { color: var(--ink-soft); font-size: 0.85em; font-style: italic; margin-top: 20px; }
+
+/* Chapter headings in the Contents list, mirroring the book's own chapters. */
+.toc-chapter {
+  font-size: 0.78em;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--burgundy);
+  margin: 20px 0 8px;
+}
+.toc-chapter:first-child { margin-top: 0; }
+
+.recipe-list { display: flex; flex-direction: column; gap: 2px; }
+/* A title too long for one line runs onto the next, as titles do on the
+   recipe pages, and the dots and page number follow its last line. */
+.recipe-row {
+  display: flex;
+  align-items: flex-end;
+  padding: 10px 4px;
+  cursor: pointer;
+}
+.recipe-row:hover .recipe-row-title { color: var(--burgundy); }
+.recipe-row-title { flex: 0 1 auto; min-width: 0; font-size: 1.05em; }
+.recipe-row-leader {
+  flex: 1 0 1.5em;
+  margin: 0 8px 0.4em;
+  height: 0;
+  border-bottom: 1px dotted var(--ink-soft);
+  opacity: 0.55;
+}
+.recipe-row-page {
+  flex: none;
+  color: var(--ink-soft);
+  font-style: italic;
+  font-size: 0.9em;
+  min-width: 1.4em;
+  text-align: right;
+}
+.empty-msg { color: var(--ink-soft); font-style: italic; padding: 20px 4px; }
+.empty-msg.toc-empty { padding: 4px 4px 8px; margin: 0; }
+.toc-first { margin: 0 0 18px; padding: 0 4px; }
+.toc-first .cook-link { font-size: 0.85rem; }
+
+/* ---------- Recipe view ---------- */
+.recipe-meta { color: var(--ink-soft); font-style: italic; margin: 0 0 10px; }
+.recipe-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.tag-pill {
+  background: var(--paper-shadow);
+  color: var(--ink-soft);
+  border-radius: 12px;
+  padding: 2px 10px;
+  font-size: 0.75em;
+}
+/* Fixed height (in em, so it tracks the text-size slider) rather than
+   auto — pagination measures block heights before images have loaded, and
+   an auto-height image would measure as nothing and overflow its page. */
+.recipe-photo {
+  display: block;
+  cursor: zoom-in; /* click to see the whole picture, not the page-sized crop */
+  width: 100%;
+  height: 10em;
+  object-fit: cover;
+  border-radius: 3px;
+  margin: 2px 0 14px;
+  background: var(--paper-shadow);
+}
+.ingredient-list { padding-left: 20px; line-height: 1.9; }
+.instruction-list { padding-left: 22px; line-height: 2; }
+.instruction-list li { margin-bottom: 10px; }
+.recipe-source, .recipe-notes { color: var(--ink-soft); font-style: italic; }
+.recipe-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
+/* When two recipes share a spread: which one the buttons beside it act on. */
+.actions-for { display: inline-flex; align-items: stretch; margin-right: 4px; }
+.actions-for[hidden] { display: none; }
+.for-chip {
+  max-width: 220px;
+  padding: 0 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: 0.82rem;
+  color: var(--gold-bright);
+  background: transparent;
+  border: 1px solid rgba(201,165,75,0.45);
+  cursor: pointer;
+  opacity: 0.6;
+}
+.for-chip:first-child { border-radius: 4px 0 0 4px; }
+.for-chip:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+.for-chip:hover { opacity: 0.9; }
+.for-chip.active { opacity: 1; background: rgba(201,165,75,0.22); border-color: var(--gold); }
+
+/* ---------- Suggestions under a form box ---------- */
+.suggest-wrap { position: relative; display: block; }
+.suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 3px);
+  z-index: 30;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  box-shadow: 0 12px 26px rgba(0,0,0,0.3);
+}
+.suggest[hidden] { display: none; }
+.suggest-option {
+  display: block;
+  padding: 7px 10px;
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.suggest-option:hover, .suggest-option.active { background: rgba(122,46,46,0.12); color: var(--burgundy); }
+
+/* ---------- Choosers ----------
+   The book's own drop-down, in place of the browser's: a button showing
+   what's chosen, opening a list like the one under the category box. */
+.chooser-native { display: none !important; }
+.chooser {
+  position: relative;
+  max-width: 100%;
+  padding: 3px 26px 3px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: Georgia, serif;
+  font-size: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid rgba(0,0,0,0.2);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.chooser::after { content: '▾'; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--ink-soft); }
+.chooser:hover { border-color: var(--gold); }
+.chooser:focus-visible, .chooser[aria-expanded="true"] { outline: none; border-color: var(--burgundy); }
+/* In a form it sits on the line like the boxes around it. */
+.chooser-field {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 6px 26px 6px 2px;
+  font-size: 1rem;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--ink-soft);
+  border-radius: 0;
+}
+.chooser-field:focus-visible, .chooser-field[aria-expanded="true"] { border-bottom: 2px solid var(--burgundy); }
+.chooser-list {
+  position: fixed;
+  z-index: 350;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  box-shadow: 0 12px 26px rgba(0,0,0,0.3);
+}
+.chooser-list[hidden] { display: none; }
+.chooser-list .suggest-option { white-space: nowrap; }
+.chooser-list .suggest-option.chosen { color: var(--burgundy); }
+.chooser-list .suggest-option.chosen::before { content: '✓ '; }
+.chooser-group { padding: 8px 10px 2px; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+/* The rest of the browser's own furniture, brought into line: scrollbars
+   inside the pages in gold, the window's own in leather, ticks and the date
+   box in the book's colours, and no little arrows on number boxes. */
+html { scrollbar-color: #6b4a30 var(--leather-dark); }
+.pane-scroll, .suggest, .chooser-list, .cook-tray, .cook-notes-top, .cook-text.scrolls { scrollbar-width: thin; scrollbar-color: var(--gold) transparent; }
+input[type="checkbox"], input[type="date"] { accent-color: var(--burgundy); }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---------- Form ---------- */
+.field-label {
+  display: block;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  margin-bottom: 14px;
+}
+.field-label .hint { text-transform: none; letter-spacing: 0; font-style: italic; }
+.field-input, .field-textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--ink-soft);
+  padding: 6px 2px;
+}
+/* No inner scrollbar — these grow to fit their content instead. */
+.field-textarea { resize: none; overflow: hidden; }
+.field-input:focus, .field-textarea:focus { outline: none; border-bottom: 2px solid var(--burgundy); }
+.title-input { font-size: 1.3rem; }
+.field-row { display: flex; gap: 14px; }
+.field-row .field-label.small { flex: 1; }
+
+/* ---------- Toast ---------- */
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--leather-dark);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold);
+  padding: 10px 22px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 100;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- Cooking view ----------
+   One step at a time, large enough to read from across the worktop, with
+   the ingredients down the side and the step's timers along the bottom. */
+.cook-awake { align-self: center; font-size: 0.82rem; font-style: italic; color: var(--ink-soft); }
+.cook-awake[hidden] { display: none; }
+/* It takes the whole window and holds still: nothing scrolls but the list
+   of ingredients, and only the step changes as you go. */
+body.cooking { overflow: hidden; }
+body.cooking #toolbar, body.cooking .toolbar-fab { display: none !important; }
+body.cooking #book { max-width: none; margin: 14px auto; }
+#page-cook .form-sheet.wide {
+  width: min(1500px, calc(100vw - 40px));
+  height: calc(100vh - 28px);
+  padding: 22px 32px 18px;
+  display: flex;
+  flex-direction: column;
+}
+#page-cook .shop-head { flex: none; margin-bottom: 14px; }
+.cook-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0 36px; }
+.cook-ingredients { min-height: 0; display: flex; flex-direction: column; padding-right: 16px; border-right: 1px solid var(--paper-shadow); }
+.cook-ingredients .toc-chapter { flex: none; }
+.cook-ings { scrollbar-width: thin; scrollbar-color: var(--gold) transparent; }
+.cook-ings { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 10px 0 0; font-size: 1.02rem; line-height: 1.4; }
+.cook-ing { display: flex; gap: 10px; padding: 8px 6px 8px 9px; border-bottom: 1px solid rgba(0,0,0,0.07); cursor: pointer; }
+/* What the step in front of you uses. */
+.cook-ing.now { background: rgba(201,165,75,0.2); box-shadow: inset 3px 0 0 var(--gold); }
+.cook-box { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1px solid var(--ink-soft); border-radius: 3px; font-size: 13px; line-height: 16px; text-align: center; color: var(--burgundy); }
+.cook-ing.got span:last-child { text-decoration: line-through; color: var(--ink-soft); }
+.cook-main { min-height: 0; display: flex; flex-direction: column; }
+/* A recipe's notes, above its first step only. */
+.cook-notes-top { flex: none; max-height: 30%; overflow-y: auto; margin: 0 0 14px; padding: 6px 12px; font-size: 0.95rem; font-style: italic; line-height: 1.5; color: var(--ink-soft); border-left: 3px solid var(--gold); }
+.cook-notes-top[hidden] { display: none; }
+.cook-notes-top span { display: block; font-style: normal; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--burgundy); }
+.cook-count { flex: none; margin: 0 0 12px; font-size: 0.85rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--burgundy); }
+.cook-text { flex: 1; min-height: 0; overflow: hidden; font-size: clamp(1.4rem, 1rem + 1.25vw, 2.15rem); line-height: 1.5; color: var(--ink); }
+.cook-text.scrolls { overflow-y: auto; }
+.cook-text p { margin: 0 0 0.7em; }
+.cook-text .cook-notes { font-size: 0.62em; font-style: italic; color: var(--ink-soft); }
+.cook-notes span { display: block; margin-bottom: 2px; font-style: normal; font-size: 0.8em; letter-spacing: 0.18em; text-transform: uppercase; color: var(--burgundy); }
+/* Timers: square tiles — what it's for, the time, and its buttons. */
+/* One row, always the same height, so the buttons below never move. More
+   timers than fit are reached by scrolling the row sideways. */
+.cook-tray { flex: none; display: flex; gap: 12px; margin: 8px -6px 0; padding: 6px; overflow-x: auto; }
+/* Where the keyboard is: the tile the up and down arrows have reached. The
+   row is padded so the ring isn't cut off at its edges. */
+.cook-timer.picked, .cook-add.picked, .cook-add-form.picked { outline: 3px solid var(--burgundy); outline-offset: 2px; }
+.cook-timers { display: contents; }
+.cook-timer, .cook-add, .cook-add-form {
+  flex: none;
+  width: 138px;
+  height: 138px;
+  padding: 10px 6px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+}
+.cook-timer small { display: block; width: 100%; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.35; color: var(--ink-soft); }
+.cook-timer small span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cook-timer strong { font-weight: normal; font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.cook-timer.running { color: var(--gold-bright); background: var(--leather); border-color: var(--leather); }
+.cook-timer.rung { color: var(--paper); background: var(--burgundy); border-color: var(--burgundy); }
+.cook-timer.running small { color: var(--gold-bright); }
+.cook-timer.rung small { color: var(--paper); }
+.cook-timer { position: relative; }
+/* The number that ties a timer to its time in the step, when a step has
+   more than one: a small disc after the time, and the same on the tile. */
+.cook-mark { display: inline-block; min-width: 1.55em; height: 1.55em; padding: 0 0.2em; box-sizing: border-box; border-radius: 0.8em; font-style: normal; font-size: 0.5em; line-height: 1.55em; letter-spacing: 0; text-align: center; font-variant-numeric: lining-nums; color: var(--paper); background: var(--burgundy); }
+.cook-text .cook-mark { margin-left: 0.3em; vertical-align: 0.5em; }
+.cook-timer .cook-mark { margin-right: 0.45em; font-size: 1em; vertical-align: baseline; }
+.cook-timer.running .cook-mark, .cook-timer.rung .cook-mark { color: var(--leather-dark); background: var(--gold-bright); }
+.cook-remove { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0; font-family: inherit; font-size: 0.7rem; line-height: 1; cursor: pointer; color: inherit; background: transparent; border: none; border-radius: 3px; opacity: 0.6; }
+.cook-remove:hover, .cook-remove:focus-visible { opacity: 1; background: rgba(201,165,75,0.25); }
+.cook-keys { display: flex; justify-content: center; gap: 5px; }
+.cook-key {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--paper);
+  background: var(--burgundy);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+}
+.cook-key.quiet { width: 30px; color: inherit; background: transparent; }
+.cook-key.wide { width: auto; padding: 0 14px; }
+.cook-key:hover { filter: brightness(1.15); }
+.cook-key.quiet:hover { background: rgba(201,165,75,0.25); filter: none; }
+.cook-key:focus-visible, .cook-add:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+.cook-add { justify-content: center; gap: 6px; font-size: 0.9rem; color: var(--ink-soft); background: transparent; border-style: dashed; cursor: pointer; }
+.cook-add span { font-size: 1.5rem; line-height: 1; }
+.cook-add:hover { background: rgba(201,165,75,0.14); }
+.cook-add[hidden], .cook-add-form[hidden] { display: none; }
+.cook-add-form { border-style: dashed; margin: 0; }
+.cook-add-form label { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
+.cook-add-form .field-input { width: 84px; margin: 0; padding: 4px 2px; font-size: 1.2rem; text-align: center; }
+.cook-error { flex: none; min-height: 1.3em; margin: 6px 0 0; font-size: 0.85rem; color: var(--burgundy); }
+.cook-nav { flex: none; display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--paper-shadow); }
+/* A set height, so a tick or an arrow in the label can't nudge the row. */
+.cook-nav .tb-btn { height: 44px; padding: 0 22px; font-size: 1rem; line-height: 1; }
+.cook-nav .tb-btn:hover { transform: none; }
+.cook-dots { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.cook-dots i { width: 10px; height: 10px; border: 1px solid var(--ink-soft); border-radius: 50%; }
+.cook-dots i.on { background: var(--burgundy); border-color: var(--burgundy); }
+/* A short window: smaller tiles, so the step keeps most of the room. */
+@media (max-height: 720px) {
+  .cook-timer, .cook-add, .cook-add-form { width: 116px; height: 116px; padding: 7px 5px; }
+  .cook-timer strong { font-size: 1.45rem; }
+  .cook-key { width: 32px; height: 28px; }
+  .cook-key.quiet { width: 26px; }
+  .cook-add-form .field-input { width: 72px; font-size: 1.05rem; }
+}
+/* A narrow window has no room for two columns, so there it's an ordinary
+   page again: ingredients, then the step, scrolled as one. */
+@media (max-width: 900px) {
+  body.cooking { overflow: auto; }
+  #page-cook .form-sheet.wide { width: auto; height: auto; display: block; }
+  .cook-panes { display: block; }
+  .cook-ingredients { display: block; padding-right: 0; margin-bottom: 22px; border-right: none; }
+  .cook-ings { overflow: visible; padding-right: 0; }
+  .cook-text { overflow: visible; min-height: 6em; }
+  .cook-tray { flex-wrap: wrap; overflow: visible; }
+}
+/* The way in: a small button on the recipe's own page, beside its title. */
+.recipe-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+/* The pen at the right-hand end of a recipe's details line, in the corner
+   under the gold line: the album's pen-in-a-box, there only while you're
+   pointing at the page (always, on a touchscreen). */
+.edit-box {
+  float: right;   /* in the corner, just under the gold line */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin: -0.1em 0 0 0.6em;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.85em;
+  font-style: normal;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--ink);
+  background: rgba(246,239,220,0.9);
+  border: 1px solid rgba(0,0,0,0.18);
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.book-leaf-slot:hover .edit-box, .edit-box:focus-visible { opacity: 1; }
+.edit-box:hover { background: var(--burgundy); color: var(--paper); }
+@media (hover: none) { .edit-box { opacity: 1; } }
+/* Print above Cook, the same width, at the right of the title. The pair is
+   always the height of the space beside a one-line title: from just under
+   the coloured line at the top of the page to just over the gold line, so
+   it takes no more room than the title does. It sits halfway between those
+   two lines, so beside a longer title it's in the middle of the space.
+   The margins are what make that work: they let it reach up 17px into the
+   running head's space (24px, under a 4px line) and down 7px into the
+   heading's 10px bottom padding, which puts the middle of the space 5px
+   above the middle of the title, and they keep its own height from making
+   the heading any taller. */
+.recipe-uses {
+  flex: none;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.08em;
+  height: calc(1.1em + 24px);
+  margin: -17px 0 -7px;
+}
+/* The page that holds it lets it reach up past the top of the writing, and
+   on a right-hand page the chapter's name moves left to make room. */
+.book-leaf-content.recipe-start { overflow: clip; overflow-clip-margin: 18px; }
+#book-slot-right .book-head.with-uses { text-align: left; }
+.recipe-uses .cook-link {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 0.8em;
+  overflow: hidden;
+  font-size: 0.48em;
+  line-height: 1;
+  border-radius: 3px;
+}
+.cook-link {
+  flex: none;
+  margin-bottom: 0.2em;
+  padding: 0.5em 0.95em;
+  font-family: inherit;
+  font-size: 0.42em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--burgundy);
+  background: transparent;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+}
+.cook-link:hover, .cook-link:focus-visible { color: var(--paper); background: var(--burgundy); border-color: var(--burgundy); outline: none; }
+
+/* ---------- Help ---------- */
+.help-sheet { line-height: 1.55; }
+.help-sheet ul, .help-sheet ol { margin: 0 0 6px; padding-left: 1.4em; }
+.help-sub { margin: 18px 0 6px; font-size: 1rem; color: var(--burgundy); scroll-margin-top: 16px; }
+.help-text { margin: 0 0 8px; }
+.qr-setup { display: block; margin: 8px auto 0; }
+.qr-setup[hidden] { display: none; }
+.help-back[hidden] { display: none; }
+.help-sub-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.help-sub-row .help-back { font-size: 0.85rem; font-weight: normal; }
+.help-sheet li { margin: 0 0 7px; }
+.help-sheet b { color: var(--ink); }
+.help-sheet .section-label { scroll-margin-top: 16px; margin-top: 26px; }
+.help-where { text-transform: none; letter-spacing: 0; font-style: italic; font-size: 0.85em; }
+/* The topics: a row of small links at the top that jump down the page. */
+.help-jump { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 6px; }
+.help-jump button { padding: 4px 10px; font-family: inherit; font-size: 0.85rem; color: var(--burgundy); background: transparent; border: 1px solid var(--gold); border-radius: 4px; cursor: pointer; }
+.help-jump button:hover, .help-jump button:focus-visible { color: var(--paper); background: var(--burgundy); border-color: var(--burgundy); outline: none; }
+.help-keys { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: 0.95em; }
+.help-keys th { padding: 14px 0 4px; text-align: left; font-weight: normal; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--burgundy); }
+.help-keys td { padding: 5px 0; border-bottom: 1px solid rgba(0,0,0,0.07); vertical-align: top; }
+.help-keys td:first-child { width: 9em; padding-right: 12px; font-weight: bold; white-space: nowrap; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 760px) {
+  .spread { grid-template-columns: 1fr; }
+  .spread::before, .spread::after { display: none; }
+  .page { max-height: none; }
+  .page-left { border-bottom: 1px dashed var(--paper-shadow); }
+  #toolbar { justify-content: center; }
+  .field-row { flex-direction: column; gap: 0; }
+  .book-viewport::before { display: none; }
+}
+
+/* ---------- Print ---------- */
+#print-area { display: none; }
+@media print {
+  #toolbar, #book, .recipe-actions, .book-under, .page-nav-btn, .toolbar-fab, #toast { display: none !important; }
+  body { background: white; }
+  #print-area { display: block !important; margin: 0; padding: 20px; }
+  #print-area .cook-link, #print-area .recipe-uses, #print-area .edit-wrap { display: none; }
+  /* On paper the photo can take its natural shape rather than the fixed
+     page-sized crop pagination needs on screen. */
+  #print-area .recipe-photo { height: auto; max-height: 8cm; width: auto; max-width: 100%; }
+  /* On paper a cross-reference is just a note telling you where to look,
+     so it prints as ordinary ink rather than as a coloured link. */
+  #print-area .xref { color: #000; border-bottom: none; }
+  #print-area .xref-page { color: #000; }
+  /* A shopping list prints with a box to tick beside each line. */
+  .print-shop { columns: 2; column-gap: 32px; }
+  .print-shop ul { list-style: none; padding: 0; margin: 0 0 12px; }
+  .print-shop li { break-inside: avoid; padding: 5px 0; font-size: 11pt; }
+  .print-shop h3 { margin: 0 0 2px; font-size: 9pt; letter-spacing: 0.12em; text-transform: uppercase; break-after: avoid; }
+  /* A week for the fridge: the days down the left, the shopping (if asked
+     for) down the right. */
+  .print-week.with-list { display: grid; grid-template-columns: 5fr 6fr; column-gap: 28px; align-items: start; }
+  .print-week-days { width: 100%; border-collapse: collapse; }
+  .print-week-days th, .print-week-days td { padding: 9px 6px; border-bottom: 1px solid #bbb; text-align: left; vertical-align: top; font-size: 12pt; }
+  .print-week-days th { width: 6.5em; font-weight: normal; font-size: 9pt; letter-spacing: 0.12em; text-transform: uppercase; padding-top: 12px; }
+  .print-week-days td { min-height: 1.6em; }
+  .print-week-note { font-style: italic; color: #444; }
+  .print-week-list-title { margin: 0 0 8px; font-size: 12pt; }
+  .print-week.with-list .print-shop li { font-size: 10pt; padding: 3px 0; }
+  .print-box { display: inline-block; width: 11px; height: 11px; border: 1px solid #000; margin-right: 9px; vertical-align: -1px; }
+  .print-qty { color: #444; }
+}
