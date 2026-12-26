@@ -4,6 +4,8 @@
 (() => {
   'use strict';
 
+  document.documentElement.classList.add('web-version');   // lets the book fill the window
+
   const installed = matchMedia('(display-mode: standalone)').matches;
   let installPrompt = null;
   let inBrowser = false;   // chose to carry on without installing

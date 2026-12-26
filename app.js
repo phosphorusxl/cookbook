@@ -1589,12 +1589,14 @@
 
     // The book is as tall as the window allows once the space around it is
     // taken off, so the page arrows and the buttons are always in view.
-    // Full screen has no gap at the top and no upper limit.
+    // Full screen has no gap at the top and no upper limit; the web version,
+    // in a window of its own, has no upper limit either.
     const fullscreen = !!document.fullscreenElement;
+    const tallest = fullscreen || document.documentElement.classList.contains('web-version') ? Infinity : 920;
     const around = (fullscreen ? 0 : BOOK_SPACE_ABOVE) + BOOK_SPACE_BELOW;
     let totalHeight = mobile
       ? Math.max(560, Math.min(920, window.innerHeight * 0.82))
-      : Math.max(BOOK_MIN_HEIGHT, Math.min(fullscreen ? Infinity : 920, window.innerHeight - around));
+      : Math.max(BOOK_MIN_HEIGHT, Math.min(tallest, window.innerHeight - around));
     let availHeight = totalHeight - padY * 2;
     let leafWidth = availHeight * PAGE_ASPECT;
     let availWidth = leafWidth * pagesPerView + gap * (pagesPerView - 1);
@@ -2555,6 +2557,7 @@
     const prevLeafIdx = viewToLeftLeaf(book.currentView);
     if (!rebuildBook()) return;
     jumpToLeaf(prevLeafIdx);
+    placeCornerButton();   // the book's size has changed, so fit it under the bar again
   }
 
   function debounce(fn, ms) {

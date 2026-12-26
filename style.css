@@ -756,6 +756,8 @@ body[data-page="page-help"] .toolbar-fab { display: none !important; }
    getBookDimensions so the whole lot fits the window: the numbers there
    (BOOK_SPACE_ABOVE, BOOK_SPACE_BELOW, BOOK_ARROWS_WIDTH) match these. */
 body:not([data-page]) #book, body[data-page="page-book"] #book { margin-top: 14px; margin-bottom: 0; }
+/* The web version has a window to itself, so there the book fills it. */
+.web-version #book { max-width: none; }
 .book-stage { display: flex; align-items: center; justify-content: center; gap: 18px; transform-origin: top center; transition: transform 0.35s ease; }
 /* Under the left-hand arrow: the way back after following a link. */
 .book-side { position: relative; display: flex; }

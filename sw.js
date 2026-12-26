@@ -6,7 +6,7 @@
 // Keep the rules here in step with serve.py; the reasons for them are there.
 importScripts('folder.js');
 
-const BUILD = '9beb472902df';
+const BUILD = 'a6c4bfda90b4';
 const FILES = 'index.html app.js style.css page-turn.mp3 cookbook.ico folder.js setup.js manifest.webmanifest icon-192.png icon-512.png icon-maskable.png'.split(' ');
 const CACHE = 'cookbook-app-' + BUILD;
 const BASE = new URL('./', self.location).pathname;
