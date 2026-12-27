@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Copy to Cookbook: add the bookmark</title>
+<link rel="icon" href="cookbook.ico">
+<style>
+  body { margin: 0; background: #2a2420; font: 17px/1.55 Georgia, serif; color: #2a2420; }
+  main { max-width: 640px; margin: 40px auto; background: #fbf6ec; border-radius: 10px; padding: 28px 34px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  h1 { font-size: 1.6rem; color: #6b1f2a; margin: 0 0 6px; }
+  h2 { font-size: 1.1rem; color: #6b1f2a; margin: 26px 0 6px; }
+  ol { padding-left: 1.3em; } li { margin: 0 0 10px; }
+  .grab { display: inline-block; font-size: 1.1rem; text-decoration: none; cursor: grab; border-radius: 6px; padding: 8px 18px;
+    border: 1px solid #8a6a3e; background: #5a3e26; color: #f3e6c8; margin: 6px 0; }
+  .note { color: #6b5c47; font-size: 0.95rem; }
+  button { font: inherit; font-size: 0.95rem; cursor: pointer; border-radius: 5px; border: 1px solid #8a6a3e; background: #efe3c9; color: #2a2420; padding: 4px 12px; }
+  kbd { font-family: inherit; border: 1px solid #c9b48a; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; }
+  #said { color: #2d6a3e; margin-left: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Copy to Cookbook</h1>
+  <p>A button for the bookmarks bar that copies the recipe from a recipe website, ready to paste into the cookbook. You only set it up once.</p>
+
+  <h2>Setting it up</h2>
+  <ol>
+    <li>If you can’t see the bookmarks bar under the address bar, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> (on a Mac, <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>).</li>
+    <li>Drag this button up onto the bookmarks bar, and let go:<br>
+      <a class="grab" id="grab" href="#" title="Drag me to the bookmarks bar">📋 Copy to Cookbook</a></li>
+  </ol>
+  <p class="note">This page has to be open in an ordinary Chrome tab, not in the cookbook’s own window, which has no bookmarks bar.</p>
+
+  <h2>Using it</h2>
+  <ol>
+    <li>Open a recipe on a website, such as Gousto or BBC Good Food.</li>
+    <li>Click <b>📋 Copy to Cookbook</b> in the bookmarks bar. A note in the corner says it’s copied.</li>
+    <li>In the cookbook, click <b>＋ New recipe</b>, then <b>📋 Paste a recipe</b>. Check the form, choose a chapter and click Save. The first time, Chrome asks whether the cookbook can see what you copied: click Allow.</li>
+  </ol>
+  <p class="note">If a site doesn’t describe its recipe in the usual way, the note says so. Then select the recipe’s words with the mouse and click the bookmark again.</p>
+
+  <h2>Can’t drag it?</h2>
+  <p>Click <button type="button" id="copy-code">Copy the bookmark</button><span id="said"></span><br>
+    Then right-click the bookmarks bar, choose <b>Add page…</b>, type <b>Copy to Cookbook</b> as the name, click in the <b>URL</b> box, press <kbd>Ctrl</kbd> + <kbd>V</kbd> and click Save.</p>
+</main>
+<script>
+  // The bookmark is recipe-grabber.js, made into a link.
+  fetch('recipe-grabber.js', { cache: 'no-cache' }).then(r => r.text()).then(code => {
+    const link = 'javascript:' + encodeURIComponent(code.trim());
+    const grab = document.getElementById('grab');
+    grab.href = link;
+    grab.onclick = (e) => { e.preventDefault(); alert('Drag the button up to the bookmarks bar, rather than clicking it.'); };
+    document.getElementById('copy-code').onclick = async () => {
+      try { await navigator.clipboard.writeText(link); document.getElementById('said').textContent = '✓ Copied'; }
+      catch (e) { document.getElementById('said').textContent = 'Couldn’t copy. Try dragging instead.'; }
+    };
+  });
+</script>
+</body>
+</html>

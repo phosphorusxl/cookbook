@@ -951,6 +951,9 @@ body:not([data-page]) #book, body[data-page="page-book"] #book { margin-top: 14p
 .dialog-message { color: var(--ink); font-size: 1.02rem; line-height: 1.55; }
 .dialog-message p { margin: 0 0 0.8em; }
 .dialog-message p:last-child { margin-bottom: 0; }
+.form-paste { margin: -4px 0 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.dialog-message .paste-box { width: 100%; min-height: 12em; max-height: 50vh; overflow: auto; resize: vertical;
+  font-size: 0.92rem; border: 1px solid var(--ink-soft); border-radius: 4px; padding: 8px; margin-top: 0.4em; }
 .dialog-message .cal-week { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 0.3em; }
 .dialog-message .cal-week input { width: auto; font-size: 1rem; }
 .dialog-message .cal-week-span { font-style: italic; color: var(--ink-soft); }

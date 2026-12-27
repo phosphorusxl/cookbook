@@ -9,7 +9,7 @@
 <!-- The ?v= is a cache buster: browsers hang on to style.css/app.js quite
      stubbornly, so bump this number after editing either file to be sure the
      new version is actually what loads. -->
-<link rel="stylesheet" href="style.css?v=110">
+<link rel="stylesheet" href="style.css?v=111">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#3b2a1e">
 <link rel="manifest" href="manifest.webmanifest">
@@ -93,6 +93,8 @@
   <section id="page-form" class="page-view">
     <div class="form-sheet">
       <h2 class="page-heading" id="form-heading">New Recipe</h2>
+      <p class="form-paste"><button type="button" id="btn-paste-recipe" class="tb-btn">📋 Paste a recipe</button>
+        <span class="hint">fills in the form from a recipe you’ve copied</span></p>
       <label class="field-label">Title
         <input type="text" id="f-title" autocomplete="off" class="field-input title-input" placeholder="Cornish Pasty">
       </label>
@@ -392,6 +394,8 @@
         <li><b>＋ New recipe</b>, in the top bar: one ingredient per line and one step per line. For the chapter, pick one from the list or type a new name. Tags help searching, and a photo goes above the ingredients. “Reference another recipe” puts a link to it wherever you were last typing.</li>
         <li><b>Print</b> and <b>Cook</b> sit beside every recipe’s title. Print gives a clean copy without the buttons; Cook opens the cooking view.</li>
         <li><b>Changing a recipe:</b> point at its first page and a ✎ appears at the right, just under the gold line. <b>Deleting</b> is at the bottom of that form, and asks first.</li>
+        <li><b>📋 Paste a recipe</b>, at the top of the new recipe form, fills it in from a recipe you’ve copied, ready to check before you save. Plain text works if it has a title, the ingredients and the method; headings such as “Ingredients” and “Method” help.</li>
+        <li><b>From recipe websites:</b> the <b>Copy to Cookbook</b> bookmark copies a recipe exactly, with its photo when the site allows. To set it up once, open <code>add-bookmark.html</code> from the cookbook’s web address in Chrome (not in the cookbook’s own window) and drag the button to the bookmarks bar. Then, on a recipe page, click the bookmark, and in the cookbook click ＋ New recipe and 📋 Paste a recipe.</li>
       </ul>
 
       <h3 class="section-label" id="help-cook">Cooking</h3>

@@ -269,9 +269,11 @@
       const onKey = (e) => {
         e.stopPropagation();
         const all = [...box.querySelectorAll('[data-dialog]')];
-        // In a box to fill in, the arrow keys are for the box, and Enter
-        // presses the main button.
-        if (e.target.closest && e.target.closest('#dialog-message input')) {
+        // In a box to fill in, the arrow keys are for the box. Enter presses
+        // the main button, except in a box of several lines.
+        if (e.target.closest && e.target.closest('#dialog-message textarea')) {
+          if (e.key !== 'Escape' && e.key !== 'Tab') return;
+        } else if (e.target.closest && e.target.closest('#dialog-message input')) {
           if (e.key === 'Enter') {
             e.preventDefault();
             const main = buttons.findIndex(b => b.kind === 'primary');
@@ -4984,6 +4986,200 @@
     el.style.height = el.scrollHeight + 'px';
   }
 
+  // ---- Pasting a recipe ----
+  // "📋 Paste a recipe" on the form fills it in from what's been copied: a
+  // recipe the Copy to Cookbook bookmark (recipe-grabber.js) took from a
+  // website, or plain text copied from anywhere. Nothing is saved until Save
+  // is pressed, so a paste that goes wrong costs nothing. All of it came from
+  // another website, so it only ever goes into the form's boxes as text.
+  const PASTE_MARK = 'myCookbookRecipe';
+
+  // Text from a website, as plain words: tags dropped, entities read, and
+  // line breaks kept where the page had them.
+  function plainWords(value) {
+    if (value == null || typeof value === 'object') return '';
+    const html = String(value).replace(/<br\s*\/?>|<\/(p|li|div|h\d)>/gi, '\n');
+    const text = /[<&]/.test(html) ? new DOMParser().parseFromString(html, 'text/html').body.textContent : html;
+    return text.replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ')
+      .split('\n').map(s => s.trim()).filter(Boolean).join('\n');
+  }
+  const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  const linesOf = (v) => asList(v).flatMap(x => plainWords(x).split('\n')).filter(Boolean);
+
+  // Steps come as text, lists of text, steps ({ text }) or sections of steps
+  // ({ name, itemListElement }). A section's name becomes a line of its own.
+  function stepLines(v, out = []) {
+    for (const s of asList(v)) {
+      if (typeof s === 'string') out.push(...linesOf(s));
+      else if (s && typeof s === 'object') {
+        if (s.itemListElement) {
+          if (s.name) out.push(plainWords(s.name).replace(/:?$/, ':'));
+          stepLines(s.itemListElement, out);
+        } else out.push(...linesOf(s.text || s.name || ''));
+      }
+    }
+    return out.map(tidyStep).filter(Boolean);
+  }
+  // "Step 2", "2." and the like are the book's job, not the text's.
+  const tidyStep = (s) => (/^(step\s*)?\d+[.):]?$/i.test(s) ? '' : s.replace(/^(step\s*\d+[.):]?|\d+[.)])\s+/i, '').trim());
+  const tidyIngredient = (s) => s.replace(/^[•\-–*▢□☐·●◦]\s*/, '').trim();
+
+  // "PT1H30M" → "1 hr 30 min". Anything else is kept as it was written.
+  function readDuration(v) {
+    const s = plainWords(asList(v)[0]);
+    const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:[\d.]+S)?)?$/i.exec(s);
+    if (!m) return s.slice(0, 40);
+    const mins = (Number(m[1]) || 0) * 1440 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0);
+    if (!mins) return '';
+    const h = Math.floor(mins / 60), min = mins % 60;
+    return [h ? `${h} hr` : '', min ? `${min} min` : ''].filter(Boolean).join(' ');
+  }
+
+  // "Serves 4", "4 servings", "2 or 4 servings" → "4", "4", "2"; "Makes 12
+  // cookies" → "12 cookies". A plain number is what lets the shopping list
+  // and planner scale it.
+  function readServings(v) {
+    const all = asList(v).map(plainWords).filter(Boolean);
+    const s = all.find(x => /\d/.test(x)) || all[0] || '';
+    const n = s.match(/\d+(?:\.\d+)?/);
+    if (!n) return s.slice(0, 40);
+    if (/^(serves|servings?|yield|portions?)?[:\s]*\d+(\.\d+)?(\s*(-|–|to|or)\s*\d+)?\s*(servings?|people|persons|portions?)?$/i.test(s)) return n[0];
+    const makes = s.match(/^(?:makes|yield)?[:\s]*(\d+(?:\.\d+)?\s*[a-z][a-z ]*)$/i);
+    return makes ? makes[1].trim().slice(0, 40) : n[0];
+  }
+
+  // A chapter the site names is only used if the book has one by that name,
+  // so pasting never starts new chapters by itself.
+  function matchingChapter(v) {
+    const names = getCategories().map(([cat]) => cat);
+    for (const c of asList(v).map(plainWords)) {
+      const hit = names.find(n => n.toLowerCase() === c.toLowerCase());
+      if (hit) return hit;
+    }
+    return '';
+  }
+
+  // Plain text, copied from anywhere: a title, then ingredients and a method,
+  // found by their headings if it has them, or by which lines start with an
+  // amount if it hasn't.
+  function readPlainRecipe(text) {
+    const lines = plainWords(text).split('\n').filter(Boolean);
+    if (!lines.length) return null;
+    const ING = /^(ingredients?|(?:what )?you(?:'|’)?ll need|(?:what )?you will need|what you need)\b[^.]{0,25}$/i;
+    const STEP = /^(method|instructions?|directions?|steps|preparation|how to (?:make|cook)(?: it)?|cooking instructions)\b[^.]{0,20}$/i;
+    const meta = { servings: /^(?:serves|servings|makes|yield)\b[:\s]*(.+)$/i, prep: /^prep(?:aration)?(?: time)?\b[:\s]+(.+)$/i, cook: /^cook(?:ing)?(?: time)?\b[:\s]+(.+)$/i };
+    const out = { title: '', servings: '', prep: '', cook: '', ingredients: [], instructions: [] };
+    const isMeta = (line) => Object.entries(meta).some(([key, re]) => {
+      const m = re.exec(line);
+      if (!m || out[key]) return !!m;
+      out[key] = key === 'servings' ? readServings(line) : m[1].trim().slice(0, 40);
+      return true;
+    });
+    const iIng = lines.findIndex(l => l.length < 40 && ING.test(l));
+    const iStep = lines.findIndex(l => l.length < 40 && STEP.test(l));
+    const firstHead = Math.min(...[iIng, iStep].filter(i => i >= 0), lines.length);
+    lines.slice(0, firstHead).forEach(line => { if (!isMeta(line) && !out.title && line.length <= 120) out.title = line; });
+    const section = (from, other) => lines.slice(from + 1, other > from ? other : lines.length);
+    if (iIng >= 0 || iStep >= 0) {
+      if (iIng >= 0) out.ingredients = section(iIng, iStep).filter(l => !isMeta(l)).map(tidyIngredient).filter(Boolean);
+      if (iStep >= 0) out.instructions = section(iStep, iIng).filter(l => !isMeta(l)).map(tidyStep).filter(Boolean);
+    } else {
+      // No headings: lines that start with an amount and read like a list are
+      // ingredients; the rest is method.
+      const AMOUNT = /^([•\-–*·]\s*)?(\d|[½¼¾⅓⅔⅛]|(a|an|one|two|three|four|half|a few|some)\s|(pinch|handful|splash|dash|knob|bunch|sprig|clove|can|tin|jar)s?\b)/i;
+      lines.slice(firstHead === lines.length ? 1 : firstHead).forEach(line => {
+        if (isMeta(line)) return;
+        if (AMOUNT.test(line) && line.length < 90 && !/[.!]$/.test(line) && !out.instructions.length) out.ingredients.push(tidyIngredient(line));
+        else out.instructions.push(tidyStep(line));
+      });
+      out.instructions = out.instructions.filter(Boolean);
+    }
+    return out.title || out.ingredients.length || out.instructions.length ? out : null;
+  }
+
+  // What was copied, as the form's fields; null if it isn't a recipe at all.
+  function readPastedRecipe(text) {
+    let got = null;
+    try { got = JSON.parse(text); } catch (e) { /* plain text */ }
+    if (!got || typeof got !== 'object' || !got[PASTE_MARK]) return readPlainRecipe(text);
+    const fromText = got.text ? readPlainRecipe(got.text) : null;
+    const total = readDuration(got.totalTime);
+    const r = fromText || {
+      title: plainWords(got.name).replace(/\n/g, ' ').slice(0, 150),
+      servings: readServings(got.recipeYield),
+      prep: readDuration(got.prepTime),
+      cook: readDuration(got.cookTime) || (total && !readDuration(got.prepTime) ? `${total} in all` : ''),
+      ingredients: linesOf(got.recipeIngredient).map(tidyIngredient).filter(Boolean),
+      instructions: stepLines(got.recipeInstructions)
+    };
+    r.category = fromText ? '' : matchingChapter(got.recipeCategory);
+    r.source = plainWords(got.source).replace(/\n/g, ' ').slice(0, 300);
+    // The photo, already made small by the bookmark, or else where to find it.
+    r.image = typeof got.image === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(got.image) ? got.image : '';
+    r.imageUrl = typeof got.imageUrl === 'string' && /^https?:\/\//i.test(got.imageUrl) ? got.imageUrl : '';
+    return r;
+  }
+
+  // The photo goes through the same shrinking as one picked by hand. Many
+  // sites won't let another page fetch their photos; then there's just no
+  // photo, and one can be added as usual.
+  async function pastedPhoto(r) {
+    let blob = null;
+    try {
+      if (r.image) blob = await (await fetch(r.image)).blob();
+      else if (r.imageUrl) {
+        const got = await fetch(r.imageUrl, { mode: 'cors', credentials: 'omit' });
+        if (got.ok) blob = await got.blob();
+      }
+    } catch (e) { blob = null; }
+    if (!blob || !/^image\//.test(blob.type)) return null;
+    try { return (await processPhoto(blob)).dataUrl; } catch (e) { return null; }
+  }
+
+  async function pasteRecipe() {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch (e) { text = ''; }
+    let r = text ? readPastedRecipe(text) : null;
+    const fromBookmark = !!r && /"myCookbookRecipe"\s*:/.test(text);
+    // Plain text is shown first, to check or trim; and if the browser won't
+    // hand over what was copied, it can be pasted into the box by hand.
+    if (!fromBookmark) {
+      const typed = await showDialog(text
+        ? 'Is this the recipe? Change anything that isn’t part of it, then press Fill in the form.'
+        : 'Paste the recipe here: click in the box and press Ctrl+V.\n\nOn a recipe website, the Copy to Cookbook bookmark copies it for you. See Help › Recipes to set it up.', [
+        { label: 'Cancel', value: null },
+        { label: 'Fill in the form', kind: 'primary', value: (box) => box.querySelector('#paste-box').value }
+      ], null, `<textarea id="paste-box" class="field-textarea paste-box" rows="10" aria-label="The recipe" placeholder="Garlic risotto&#10;&#10;Ingredients&#10;160g arborio rice&#10;…&#10;&#10;Method&#10;…">${escapeHtml(text)}</textarea>`);
+      if (typed == null) return;
+      r = readPastedRecipe(typed);
+      if (!r) { toast('That doesn’t look like a recipe. Nothing was changed.'); return; }
+    }
+    const busy = ['#f-title', '#f-ingredients', '#f-instructions'].some(id => $(id).value.trim());
+    if (busy && !await askUser('Replace what’s in the form with the pasted recipe?', { yes: 'Replace it' })) return;
+    $('#f-title').value = r.title || '';
+    $('#f-servings').value = r.servings || '';
+    $('#f-prep').value = r.prep || '';
+    $('#f-cook').value = r.cook || '';
+    $('#f-ingredients').value = r.ingredients.join('\n');
+    $('#f-instructions').value = r.instructions.join('\n');
+    if (r.source) $('#f-source').value = r.source;
+    if (r.category && !$('#f-category').value.trim()) $('#f-category').value = r.category;
+    $$('.field-textarea').forEach(autoGrow);
+    const missing = [!r.title && 'a title', !r.ingredients.length && 'ingredients', !r.instructions.length && 'a method'].filter(Boolean);
+    toast(missing.length
+      ? `Filled in, but it had no ${missing.join(' or ')}. Check the form before saving.`
+      : 'Filled in. Check it, choose a chapter, then Save.');
+    if (r.image || r.imageUrl) {
+      const photo = await pastedPhoto(r);
+      if (photo && $('#page-form').classList.contains('active')) {
+        formPhotoBase64 = photo;
+        formPhotoSrc = photo;
+        renderPhotoField();
+      }
+    }
+    $('#f-category').focus();
+  }
+
   function openForm(existing) {
     editingId = existing ? existing.id : null;
     $('#form-heading').textContent = existing ? 'Edit Recipe' : 'New Recipe';
@@ -6261,6 +6457,8 @@
     wirePlan();
     wireHistory();
     wireCrossWindowSync();
+
+    $('#btn-paste-recipe').onclick = pasteRecipe;
 
     // Photo picker
     $('#btn-choose-photo').onclick = () => $('#f-photo').click();
