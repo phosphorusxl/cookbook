@@ -951,6 +951,9 @@ body:not([data-page]) #book, body[data-page="page-book"] #book { margin-top: 14p
 .dialog-message { color: var(--ink); font-size: 1.02rem; line-height: 1.55; }
 .dialog-message p { margin: 0 0 0.8em; }
 .dialog-message p:last-child { margin-bottom: 0; }
+.dialog-message .cal-week { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 0.3em; }
+.dialog-message .cal-week input { width: auto; font-size: 1rem; }
+.dialog-message .cal-week-span { font-style: italic; color: var(--ink-soft); }
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 .dialog-buttons .tb-btn:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 /* Settings → Sounds: a name, an icon and a slider for each sound. */

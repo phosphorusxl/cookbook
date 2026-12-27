@@ -246,12 +246,15 @@
   // panel counts as — leave it out for a question that has to be answered.
   let dialogQueue = Promise.resolve();
 
-  function showDialog(message, buttons, dismiss) {
+  // `extra` is HTML put under the message, such as a box to fill in; a
+  // button whose value is a function gives what that returns, read from the
+  // dialog as it's pressed.
+  function showDialog(message, buttons, dismiss, extra = '') {
     const run = () => new Promise((resolve) => {
       const box = document.querySelector('#dialog');
       const hadFocus = document.activeElement;
       box.querySelector('#dialog-message').innerHTML = String(message).split(/\n\n+/)
-        .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
+        .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('') + extra;
       box.querySelector('#dialog-buttons').innerHTML = buttons.map((b, i) =>
         `<button type="button" class="tb-btn${b.kind ? ' ' + b.kind : ''}" data-dialog="${i}">${escapeHtml(b.label)}</button>`).join('');
       const done = (value) => {
@@ -266,6 +269,17 @@
       const onKey = (e) => {
         e.stopPropagation();
         const all = [...box.querySelectorAll('[data-dialog]')];
+        // In a box to fill in, the arrow keys are for the box, and Enter
+        // presses the main button.
+        if (e.target.closest && e.target.closest('#dialog-message input')) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const main = buttons.findIndex(b => b.kind === 'primary');
+            if (main >= 0) all[main].click();
+            return;
+          }
+          if (e.key !== 'Escape' && e.key !== 'Tab') return;
+        }
         if (e.key === 'Escape') {
           e.preventDefault();
           if (dismiss !== undefined) done(dismiss);
@@ -278,8 +292,9 @@
       };
       box.onclick = (e) => {
         const pressed = e.target.closest('[data-dialog]');
-        if (pressed) done(buttons[Number(pressed.dataset.dialog)].value);
-        else if (e.target === box && dismiss !== undefined) done(dismiss);
+        if (!pressed) { if (e.target === box && dismiss !== undefined) done(dismiss); return; }
+        const value = buttons[Number(pressed.dataset.dialog)].value;
+        done(typeof value === 'function' ? value(box) : value);
       };
       document.addEventListener('keydown', onKey, true);
       box.hidden = false;
@@ -4109,6 +4124,7 @@
           <div class="plan-week-actions">
             <button type="button" class="tb-btn primary" data-plan-shop="${w}"${empty ? ' disabled' : ''}>🛒 Shopping list</button>
             <button type="button" class="tb-btn" data-plan-print="${w}"${bare ? ' disabled' : ''} title="Print this week, for the fridge">🖨 Print</button>
+            <button type="button" class="tb-btn" data-plan-calendar="${w}"${bare ? ' disabled' : ''} title="Put this week's meals in Google Calendar">📅 Calendar</button>
             <button type="button" class="tb-btn" data-plan-clear="${w}"${bare ? ' disabled' : ''}>Clear</button>
             ${several ? `<button type="button" class="tb-btn" data-plan-drop="${w}" title="Take this week away; the ones after it move up">Remove week</button>` : ''}
           </div>
@@ -4236,6 +4252,116 @@
     window.print();
   }
 
+  // ---- A week in the calendar ----
+  // A week's meals as a calendar file (.ics) to import into Google Calendar,
+  // or any other calendar: one all-day event for each recipe or note. Weeks
+  // aren't dated, so this week is taken to be the one we're in now, and the
+  // dates are shown before anything is made, in case the plan is older.
+  const atDay = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+  const icsDate = (date) => `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
+  const shortDate = (date) => date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  function weekMonday(w) {
+    const now = new Date();
+    return atDay(now, 7 * w - (now.getDay() + 6) % 7);
+  }
+  const icsText = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  // The format wants lines of at most 75 bytes; longer ones carry on in the
+  // next line, which starts with a space.
+  function icsFold(line) {
+    const bytes = new TextEncoder();
+    const parts = [];
+    let part = '', size = 0;
+    for (const ch of line) {
+      const n = bytes.encode(ch).length;
+      if (size + n > (parts.length ? 74 : 75)) { parts.push(part); part = ''; size = 0; }
+      part += ch;
+      size += n;
+    }
+    parts.push(part);
+    return parts.join('\r\n ');
+  }
+  // Each event keeps the same name (UID) every time the week is put in the
+  // calendar, so the calendar can tell it's one it already has.
+  const shortHash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36);
+  function weekCalendar(w, monday) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const used = new Map();
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//My Cookbook//Week planner//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    plan.weeks[w].forEach((day, d) => day.forEach(entry => {
+      const r = entry.note ? null : recipes.find(x => x.id === entry.id);
+      if (!entry.note && !r) return;
+      const title = r ? r.title + scaleNote(r, planFactor(r, entry)) : entry.note;
+      const date = atDay(monday, d);
+      const key = `${icsDate(date)}-${r ? 'recipe-' + shortHash(r.id) : 'note-' + shortHash(entry.note)}`;
+      used.set(key, (used.get(key) || 0) + 1);
+      lines.push('BEGIN:VEVENT', `UID:${key}-${used.get(key)}@my-cookbook`, `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${icsDate(date)}`, `DTEND;VALUE=DATE:${icsDate(atDay(date, 1))}`,
+        `SUMMARY:${icsText(title)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    }));
+    lines.push('END:VCALENDAR');
+    return lines.map(icsFold).join('\r\n') + '\r\n';
+  }
+  // Google Calendar's own Import & export page. A web page can't fill in
+  // another site or pick a file for it, so the file is downloaded and that
+  // page opened beside it, leaving three clicks there.
+  const GOOGLE_IMPORT = 'https://calendar.google.com/calendar/r/settings/export';
+  const isoDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const mondayOf = (date) => atDay(date, -((date.getDay() + 6) % 7));
+  function dayFromBox(value) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value || '');
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  }
+  // Weeks in the planner aren't dated, so it asks which week this is,
+  // starting from the Monday of the week it would be counting from today.
+  // Any day picked stands for the Monday of its week.
+  async function calendarWeek(w) {
+    const week = plan.weeks[w];
+    if (!week || !weekHasAnything(week)) return;
+    const fileFor = (monday) => `meals-${isoDay(monday)}.ics`;
+    const spanFor = (monday) => `${shortDate(monday)} to ${shortDate(atDay(monday, 6))}`;
+    const suggested = weekMonday(w);
+    const show = () => {
+      const day = dayFromBox($('#cal-week').value);
+      $('#cal-week-span').textContent = day ? spanFor(mondayOf(day)) : 'Choose a date';
+      $('#cal-week-file').textContent = day ? fileFor(mondayOf(day)) : 'the meals file';
+    };
+    const live = (e) => { if (e.target.id === 'cal-week') show(); };
+    document.addEventListener('input', live);
+    document.addEventListener('change', live);
+    let chosen;
+    try {
+      chosen = await showDialog(`Add ${weekName(w).toLowerCase()} to Google Calendar?`, [
+        { label: 'Cancel', value: null },
+        { label: 'Add to Google Calendar', kind: 'primary', focus: true, value: (box) => box.querySelector('#cal-week').value }
+      ], null, `<label class="cal-week">Which week is it? Week starting
+          <input type="date" id="cal-week" class="field-input" value="${isoDay(suggested)}" min="2020-01-06" step="7"></label>
+        <p class="cal-week-span" id="cal-week-span">${escapeHtml(spanFor(suggested))}</p>
+        <p>Google Calendar will open. There:<br>1. Click “Select file from your computer”.<br>
+          2. Choose <b id="cal-week-file">${escapeHtml(fileFor(suggested))}</b>. It will be at the top of your Downloads.<br>3. Click Import.</p>`);
+    } finally {
+      document.removeEventListener('input', live);
+      document.removeEventListener('change', live);
+    }
+    if (chosen === null) return;
+    const picked = dayFromBox(chosen);
+    if (!picked) { toast('Choose the week first, then press Add to Google Calendar.'); return; }
+    const monday = mondayOf(picked);
+    const file = fileFor(monday);
+    if (plan.weeks[w] !== week) return;   // the plan changed while the question was up
+    const blob = new Blob([weekCalendar(w, monday)], { type: 'text/calendar' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const tab = window.open(GOOGLE_IMPORT, '_blank');
+    if (tab) tab.opener = null;
+    else toast(`${file} is in your Downloads. Open Google Calendar and import it from Settings.`);
+  }
+
   function wirePlan() {
     loadPlan();
     const days = $('#plan-days');
@@ -4304,6 +4430,8 @@
       if (shop) { sendPlanToShopping(Number(shop.dataset.planShop)); return; }
       const print = e.target.closest('[data-plan-print]');
       if (print) { printWeek(Number(print.dataset.planPrint)); return; }
+      const calendar = e.target.closest('[data-plan-calendar]');
+      if (calendar) { calendarWeek(Number(calendar.dataset.planCalendar)); return; }
       const clear = e.target.closest('[data-plan-clear]');
       if (clear) { clearWeek(Number(clear.dataset.planClear)); return; }
       const noteLink = e.target.closest('[data-plan-note]');
