@@ -45,6 +45,7 @@
     };
   }
   let currentCategory = null;
+  let currentMaxMinutes = null;   // Contents' time filter: only recipes this quick, or null for any
   let currentRecipeId = null;
   let editingId = null;
 
@@ -904,6 +905,38 @@
     bumpStamp();
     storeBook();
     writeBackup();
+  }
+
+  // ---- How long a recipe takes ----
+  // Prep and cook are free text ("40 min + 3 hours chilling", "1 hr 5 min",
+  // "20–25 mins", "1½ hours"), so the minutes are read out of the words. A
+  // range counts as its longer end, so "20–25 min" isn't called 20 minutes.
+  // Null when neither says a time.
+  function minutesIn(text) {
+    let s = String(text || '').toLowerCase()
+      .replace(/(\d)\s*½/g, '$1.5').replace(/½/g, '0.5').replace(/(\d)\s*¼/g, '$1.25').replace(/¼/g, '0.25')
+      .replace(/(\d)\s*¾/g, '$1.75').replace(/¾/g, '0.75')
+      .replace(/\bhalf an? hour\b/g, '30 min').replace(/\ban? hour\b/g, '1 hour').replace(/\bovernight\b/g, '12 hours')
+      .replace(/(\d)\s*h\s*(\d{1,2})\b(?!\s*(?:m|min))/g, '$1 h $2 min');
+    if (/^\s*\d+(\.\d+)?\s*$/.test(s)) return Number(s);   // a number alone is minutes
+    let total = 0, found = false;
+    for (const m of s.matchAll(/(\d+(?:\.\d+)?)(?:\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|h|minutes?|mins?|m)\b/g)) {
+      const n = Number(m[2] || m[1]);
+      total += /^h/.test(m[3]) ? n * 60 : n;
+      found = true;
+    }
+    return found ? Math.round(total) : null;
+  }
+  function recipeMinutes(r) {
+    const prep = minutesIn(r.prep), cook = minutesIn(r.cook);
+    return prep == null && cook == null ? null : (prep || 0) + (cook || 0);
+  }
+  const TIME_FILTERS = [20, 30, 60];
+  const timeLabel = (mins) => (mins >= 60 ? `${mins / 60} hour${mins === 60 ? '' : 's'} or less` : `${mins} min or less`);
+  function quickEnough(r) {
+    if (currentMaxMinutes == null) return true;
+    const mins = recipeMinutes(r);
+    return mins != null && mins <= currentMaxMinutes;
   }
 
   function matchesSearch(r, q) {
@@ -1864,6 +1897,16 @@
     if (!recipes.length) return blocks;
     blocks.push({ html: chip('', 'All recipes', recipes.length, currentCategory === null) });
     cats.forEach(([cat, count]) => blocks.push({ html: chip(cat, cat, count, currentCategory === cat) }));
+    // How long they take, from their prep and cook times. Only offered once
+    // some recipes have a time to go by.
+    const timed = recipes.map(recipeMinutes).filter(m => m != null);
+    if (timed.length) {
+      const timeChip = (mins, label, count) =>
+        `<button type="button" class="category-chip time-chip${currentMaxMinutes === mins ? ' active' : ''}" data-max-minutes="${mins == null ? '' : mins}"><span>${label}</span>${count == null ? '' : `<span class="count">${count}</span>`}</button>`;
+      blocks.push({ html: '<h3 class="toc-chapter toc-time-head">Time to make</h3>', heading: true });
+      blocks.push({ html: timeChip(null, 'Any time', null) });
+      TIME_FILTERS.forEach(mins => blocks.push({ html: timeChip(mins, `⏱ ${timeLabel(mins)}`, timed.filter(m => m <= mins).length) }));
+    }
     const pages = totalPages || 0;
     blocks.push({ html: `<div class="toc-stats">${recipes.length} recipe${recipes.length === 1 ? '' : 's'} across ${cats.length} categor${cats.length === 1 ? 'y' : 'ies'} · ${pages} page${pages === 1 ? '' : 's'}.</div>` });
     return blocks;
@@ -1889,6 +1932,7 @@
       const list = recipes
         .filter(r => (r.category || 'Uncategorized') === cat)
         .filter(r => matchesSearch(r, q))
+        .filter(quickEnough)
         .sort((a, b) => a.title.localeCompare(b.title));
       if (!list.length) return;
       shown += list.length;
@@ -1903,11 +1947,12 @@
       blocks.push({ html: '<p class="empty-msg toc-empty">No recipes yet.</p>' });
       blocks.push({ html: '<p class="toc-first"><button type="button" class="cook-link" data-new-recipe>＋ Add your first recipe</button></p>' });
     } else if (!shown) {
-      return [{ html: `<p class="empty-msg">${q ? `No recipes match "${escapeHtml(q)}".` : 'No recipes here yet.'}</p>` }];
+      const quick = currentMaxMinutes != null ? ` taking ${timeLabel(currentMaxMinutes)}` : '';
+      return [{ html: `<p class="empty-msg">${q ? `No recipes${quick} match "${escapeHtml(q)}".` : (quick ? `No recipes here${quick}. Only recipes with a prep or cook time are counted.` : 'No recipes here yet.')}</p>` }];
     }
     // Listed last, as it sits in the book. Hidden while filtering or
     // searching, since neither applies to photographs.
-    if (currentCategory === null && !q) {
+    if (currentCategory === null && !q && currentMaxMinutes == null) {
       blocks.push({ html: '<h3 class="toc-chapter">Reference</h3>', heading: true });
       blocks.push({ html: tocRow('data-goto-reference="1"', 'Common conversions', pageOf(book.referenceStart)) });
       blocks.push({ html: tocRow('data-goto-meat="1"', 'Meat temperatures', pageOf(book.meatStart)) });
@@ -6382,6 +6427,13 @@
       if (editBtn) {
         const r = recipes.find(x => x.id === editBtn.dataset.edit);
         if (r) openForm(r);
+        return;
+      }
+      const timeBtn = e.target.closest('[data-max-minutes]');
+      if (timeBtn) {
+        const mins = Number(timeBtn.dataset.maxMinutes) || null;
+        currentMaxMinutes = mins === currentMaxMinutes ? null : mins;   // pressing it again turns it off
+        showContents();
         return;
       }
       const catBtn = e.target.closest('[data-category]');

@@ -1103,6 +1103,7 @@ body:not([data-page]) #book, body[data-page="page-book"] #book { margin-top: 14p
 .category-chip.active { background: var(--burgundy); color: var(--paper); }
 .category-chip .count { opacity: 0.7; font-size: 0.85em; }
 .toc-stats { color: var(--ink-soft); font-size: 0.85em; font-style: italic; margin-top: 20px; }
+.toc-time-head { margin-top: 16px; }
 
 /* Chapter headings in the Contents list, mirroring the book's own chapters. */
 .toc-chapter {
